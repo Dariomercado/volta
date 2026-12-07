@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Environment, Float, Lightformer, useGLTF } from '@react-three/drei'
 import { modelUrl } from '../config/models.js'
+import SplitText from './SplitText.jsx'
 
 function SneakerModel() {
   const { scene } = useGLTF(modelUrl)
@@ -24,7 +25,12 @@ export default function Hero() {
       <div className="hero-copy container">
         <p className="hero-eyebrow">Fictional brand · Portfolio demo</p>
         <h1 className="display hero-title">
-          Engineered <span className="grad-text">Motion</span>
+          <SplitText
+            parts={[
+              { text: 'Engineered' },
+              { text: 'Motion', className: 'grad-text' },
+            ]}
+          />
         </h1>
         <p className="hero-sub">
           Sneakers computed for velocity. Scroll to feel the machine.

@@ -54,6 +54,12 @@
   transform: scaleX(1);
   animation: underline-flow 2.5s linear infinite;
 }
+/* Active section: the line stays, still flowing */
+.nav-links a.is-active { color: var(--ink); }
+.nav-links a.is-active::after {
+  transform: scaleX(1);
+  animation: underline-flow 2.5s linear infinite;
+}
 @keyframes underline-flow {
   to { background-position: 300% 0; }
 }
@@ -91,23 +97,31 @@
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
   will-change: transform;
 }
-/* Always-on light sweep: both ends off-canvas so the loop is invisible */
+/* Glass sweep: the light crosses left→right once per hover (transition, no loop jumps) */
 .hero-cta::before {
   content: "";
-  position: absolute; top: 0; bottom: 0; left: -60%;
-  width: 40%;
-  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.4), transparent);
-  transform: skewX(-20deg);
-  animation: cta-sweep 6s ease-in-out infinite;
+  position: absolute; top: 0; left: 0;
+  width: 55%; height: 100%;
+  background: linear-gradient(115deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: skewX(-20deg) translateX(-190%);
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
   pointer-events: none;
 }
-@keyframes cta-sweep {
-  0%, 55%   { transform: translateX(0) skewX(-20deg); }
-  75%, 100% { transform: translateX(420%) skewX(-20deg); }
+/* Glass inner highlight, softens the fill on hover */
+.hero-cta::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -1px 2px rgb(0 0 0 / 0.2);
+  opacity: 0.6;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
 }
+.hero-cta:hover::before { transform: skewX(-20deg) translateX(340%); }
+.hero-cta:hover::after { opacity: 1; }
 .hero-cta:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 36px rgb(255 46 146 / 0.45);
+  box-shadow: 0 14px 40px rgb(255 46 146 / 0.4);
 }
 
 /* Canvas overlays the right half */
@@ -173,6 +187,27 @@
 
 @media (max-width: 800px) {
   .gallery-grid { grid-template-columns: 1fr; }
+}
+
+/* ===== SplitText: word-by-word rise for display headings ===== */
+.split-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  margin-right: 0.18em;
+}
+.split-word > span {
+  display: inline-block;
+  transform: translateY(115%);
+  animation: split-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i) * 70ms);
+}
+@keyframes split-rise {
+  to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-word > span { animation: none; transform: none; }
+  .marquee-track { animation-play-state: paused; }
 }
 
 /* ===== Showcase ===== */
