@@ -1,3 +1,5 @@
+import SplitText from './SplitText.jsx'
+
 const PHOTOS = [
   { src: '/img/gallery-1.jpg', alt: 'Leather sneaker detail, studio shot' },
   { src: '/img/gallery-2.png', alt: 'Sneakers on white background' },
@@ -10,7 +12,12 @@ export default function Gallery() {
       <div className="container">
         <p className="kicker">Gallery</p>
         <h2 className="display gallery-title">
-          Shot on <span className="grad-text">film</span>
+          <SplitText
+            parts={[
+              { text: 'Shot on ' },
+              { text: 'film', className: 'grad-text' },
+            ]}
+          />
         </h2>
         <div className="gallery-grid">
           {PHOTOS.map((p) => (

@@ -3,6 +3,8 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Environment, Lightformer, useGLTF } from '@react-three/drei'
 import { modelUrl } from '../config/models.js'
 
+import SplitText from './SplitText.jsx'
+
 /* The sneaker rotates with vertical scroll progress */
 function ScrollRotation() {
   const group = useRef()
@@ -32,7 +34,12 @@ export default function Showcase() {
       <div className="container">
         <p className="kicker">The shoe</p>
         <h2 className="display showcase-title">
-          One turn, <span className="grad-text">every angle</span>
+          <SplitText
+            parts={[
+              { text: 'One turn, ' },
+              { text: 'every angle', className: 'grad-text' },
+            ]}
+          />
         </h2>
       </div>
       <div className="showcase-canvas">

@@ -83,6 +83,12 @@
 }
 .hero-title { font-size: clamp(48px, 9vw, 132px); line-height: 0.95; }
 .hero-sub { max-width: 42ch; color: var(--ink-sub); font-size: 18px; }
+/* Register the beam angle so it can animate (Chromium) */
+@property --beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
 .hero-cta {
   position: relative;
   place-self: start;
@@ -90,13 +96,48 @@
   border-radius: 999px;
   border: 1px solid rgb(255 255 255 / 0.18);
   overflow: hidden;
-  background: var(--grad-hero);
+  background: linear-gradient(110deg, #7b5cff 0%, #ff2e92 50%, #3ecfff 100%);
+  background-size: 170% 100%;
+  background-position: 0% 0;
   color: white; font-family: var(--font-heading); font-weight: 600;
   text-decoration: none;
   box-shadow: 0 6px 24px rgb(255 46 146 / 0.25);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
-  will-change: transform;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.45s ease,
+    background-position 1s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, background-position;
 }
+/* Hover: the paint slides horizontally through the pill */
+.hero-cta:hover {
+  transform: translateY(-2px);
+  background-position: 100% 0;
+  box-shadow: 0 14px 40px rgb(255 46 146 / 0.4);
+}
+/* A light beam draws the contour on hover */
+.cta-beam {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0% 78%,
+    rgb(255 255 255 / 0.95) 89%,
+    transparent 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.hero-cta:hover .cta-beam {
+  opacity: 1;
+  animation: beam-spin 2.2s linear infinite;
+}
+@keyframes beam-spin { to { --beam-angle: 360deg; } }
 /* Glass sweep: the light crosses left→right once per hover (transition, no loop jumps) */
 .hero-cta::before {
   content: "";
@@ -142,12 +183,15 @@
 .marquee-track {
   display: inline-flex;
   white-space: nowrap;
-  animation: marquee-scroll 28s linear infinite;
+  will-change: transform;
+  animation: marquee-scroll 70s linear infinite;
   font-size: 22px;
 }
 .marquee-track span { margin-right: var(--space-8); }
 .marquee-track em { color: var(--magenta); font-style: normal; }
-@keyframes marquee-scroll { to { transform: translateX(-33.333%); } }
+@keyframes marquee-scroll {
+  to { transform: translateX(calc(-100% / 3)); }
+}
 
 /* ===== Manifesto ===== */
 .manifesto .kicker, .gallery .kicker {

@@ -35,7 +35,10 @@ export default function Hero() {
         <p className="hero-sub">
           Sneakers computed for velocity. Scroll to feel the machine.
         </p>
-        <a className="hero-cta" href="#showcase">Drop in</a>
+        <a className="hero-cta" href="#showcase">
+          Drop in
+          <span className="cta-beam" aria-hidden="true" />
+        </a>
       </div>
       <div className="hero-canvas">
         <Canvas
