@@ -1,0 +1,58 @@
+:root {
+  /* VOLTA design tokens — vibrant direction */
+  --bg: #08080f;
+  --bg-elevated: #0f0f1c;
+  --ink: #f4f2ec;
+  --ink-sub: #a1a1b5;
+  --violet: #7b5cff;
+  --magenta: #ff2e92;
+  --lime: #d4ff3f;
+  --sky: #3ecfff;
+  --grad-hero: linear-gradient(120deg, var(--violet), var(--magenta) 55%, var(--sky));
+  --font-display: "Archivo Black", system-ui, sans-serif;
+  --font-heading: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-16: 64px;
+  --radius: 18px;
+  --noise-opacity: 0.06;
+}
+
+/* Reset + base */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: auto; } /* Lenis owns scrolling */
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 { font-family: var(--font-heading); line-height: 1.05; }
+.display { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.01em; }
+.grad-text {
+  /* Animated gradient: the paint colors drift through the letters */
+  background: linear-gradient(110deg, #7b5cff, #ff2e92 30%, #d4ff3f 55%, #3ecfff 80%, #7b5cff);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: grad-drift 5s ease-in-out infinite;
+}
+
+@keyframes grad-drift {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+::selection { background: var(--magenta); color: var(--ink); }
+
+/* Utilities */
+.container { width: min(1200px, 92vw); margin-inline: auto; }
+.section { padding-block: clamp(64px, 10vw, 140px); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

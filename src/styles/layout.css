@@ -1,0 +1,107 @@
+/* VOLTA layout styles composing tokens */
+
+/* Nav */
+.nav {
+  position: fixed;
+  inset-inline: 0; top: 0;
+  z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-4) var(--space-8);
+  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+.nav-logo {
+  font-size: 20px; text-decoration: none; color: var(--ink);
+  position: relative;
+}
+/* Shiny sweep across the logo every few seconds */
+.nav-logo::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.55) 50%, transparent 60%);
+  background-size: 250% 100%;
+  background-position: 120% 0;
+  -webkit-background-clip: text; background-clip: text;
+  animation: logo-shine 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes logo-shine {
+  0%, 78%, 100% { -webkit-text-fill-color: transparent; }
+  0%, 30% { background-position: 130% 0; }
+  48% { background-position: -30% 0; }
+}
+.nav-links { display: flex; gap: var(--space-6); }
+.nav-links a {
+  position: relative;
+  font-family: var(--font-heading); font-size: 14px; text-decoration: none;
+  color: var(--ink-sub); transition: color 0.25s ease;
+}
+/* Growing underline on hover */
+.nav-links a::after {
+  content: "";
+  position: absolute; left: 0; bottom: -6px;
+  width: 100%; height: 2px;
+  background: var(--grad-hero);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.35s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.nav-links a:hover { color: var(--ink); }
+.nav-links a:hover::after { transform: scaleX(1); transform-origin: left; }
+
+/* Hero */
+.hero {
+  position: relative;
+  min-height: 100svh;
+  display: grid; align-items: center;
+  overflow: hidden;
+}
+.hero-copy {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; gap: var(--space-6);
+  pointer-events: none;
+}
+.hero-copy > * { pointer-events: auto; }
+.hero-eyebrow {
+  font-family: var(--font-heading); font-size: 13px;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-sub);
+}
+.hero-title { font-size: clamp(48px, 9vw, 132px); line-height: 0.95; }
+.hero-sub { max-width: 42ch; color: var(--ink-sub); font-size: 18px; }
+.hero-cta {
+  position: relative;
+  place-self: start;
+  padding: var(--space-4) var(--space-8);
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  overflow: hidden;
+  background: var(--grad-hero);
+  background-size: 200% 100%;
+  color: white; font-family: var(--font-heading); font-weight: 600;
+  text-decoration: none;
+  filter: drop-shadow(0 6px 24px rgb(255 46 146 / 0.35));
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.2, 1), background-position 0.6s ease;
+}
+/* Light sweep on hover, premium button feel */
+.hero-cta::before {
+  content: "";
+  position: absolute; top: 0; left: -80%;
+  width: 60%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.55s ease;
+}
+.hero-cta:hover {
+  transform: translateY(-3px) scale(1.03);
+  background-position: 100% 0;
+}
+.hero-cta:hover::before { left: 130%; }
+
+/* Canvas overlays the right half */
+.hero-canvas {
+  position: absolute; inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.hero-canvas canvas { touch-action: pan-y; }
