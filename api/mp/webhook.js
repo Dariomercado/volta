@@ -1,0 +1,195 @@
+/*
+ * POST /api/mp/webhook — notificación de Mercado Pago.
+ * Acepta notificaciones de la Orders API (type/topic "order", data.id = ORD...)
+ * y, por compatibilidad, de la API de Payments (type "payment", data.id = PAY...).
+ * Consulta el recurso, actualiza el pedido y confirma stock + mail de forma
+ * idempotente: si el pedido ya estaba "pagado", no descuenta stock ni reenvía
+ * el mail. Responde 200 a las notificaciones que no nos interesan.
+ */
+import { getAdmin } from '../_lib/supabase-admin.js'
+import {
+  cancelOrder,
+  classifyMpPayment,
+  confirmPaidOrder,
+  firstMpPayment,
+  setMpReferences,
+} from '../_lib/orders.js'
+
+const MP_ORDERS_URL = 'https://api.mercadopago.com/v1/orders'
+const MP_PAYMENTS_URL = 'https://api.mercadopago.com/v1/payments'
+
+function missingCredentials() {
+  const missing = []
+  if (!process.env.MP_ACCESS_TOKEN) missing.push('MP_ACCESS_TOKEN')
+  if (!process.env.SUPABASE_URL) missing.push('SUPABASE_URL')
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY')
+  return missing
+}
+
+function parseBody(req) {
+  const raw = req.body
+  if (raw == null || raw === '') return {}
+  if (typeof raw === 'object') return raw
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+/* Consulta un recurso de Mercado Pago. Devuelve { data }, { notFound } o { error }. */
+async function mpGet(url, label) {
+  let res
+  try {
+    res = await fetch(url, {
+      method: 'GET',
+      headers: { authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}` },
+      signal: AbortSignal.timeout(20000),
+    })
+  } catch (error) {
+    const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError'
+    return {
+      error: timedOut
+        ? 'Mercado Pago tardó demasiado en responder.'
+        : 'No pudimos comunicarnos con Mercado Pago.',
+      status: timedOut ? 504 : 502,
+    }
+  }
+
+  if (res.status === 404) return { notFound: true }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    console.error(`[mp] Error ${res.status} al consultar ${label}:`, data)
+    return { error: `Mercado Pago devolvió un error al consultar ${label}.`, status: 502 }
+  }
+  return { data }
+}
+
+/* Orden de la Orders API (GET /v1/orders/{id}). */
+function fetchMpOrder(mpOrderId) {
+  return mpGet(`${MP_ORDERS_URL}/${encodeURIComponent(mpOrderId)}`, 'la orden')
+}
+
+/* Pago de la API de Payments (GET /v1/payments/{id}), por compatibilidad. */
+function fetchPayment(paymentId) {
+  return mpGet(`${MP_PAYMENTS_URL}/${encodeURIComponent(paymentId)}`, 'el pago')
+}
+
+export default async function handler(req, res) {
+  const json = (status, payload) => res.status(status).json(payload)
+
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
+    return json(405, { error: 'Método no permitido: usá POST.' })
+  }
+
+  const missing = missingCredentials()
+  if (missing.length > 0) {
+    console.error('[webhook] Faltan variables de entorno:', missing.join(', '))
+    return json(503, {
+      error: `El webhook no está configurado: faltan ${missing.join(', ')} en el servidor.`,
+    })
+  }
+
+  const admin = getAdmin()
+  if (!admin) return json(503, { error: 'El webhook no está configurado: falta la conexión con Supabase.' })
+
+  const body = parseBody(req)
+  if (body === null) return json(400, { error: 'La notificación no es JSON válido.' })
+
+  const query = req.query || {}
+  // Mercado Pago manda el tipo como "type" (Orders API) o "topic" (notificaciones IPN).
+  const type = String(body.type ?? body.topic ?? query.type ?? query.topic ?? '')
+    .trim()
+    .toLowerCase()
+  if (type && type !== 'order' && type !== 'payment') {
+    return json(200, { ok: true, ignored: true, type })
+  }
+
+  const resourceId = String(
+    body?.data?.id ?? body?.['data.id'] ?? query['data.id'] ?? query.id ?? '',
+  ).trim()
+  if (!resourceId) {
+    return json(400, { error: 'La notificación no incluye el id del pago ni de la orden.' })
+  }
+
+  try {
+    const isOrder = type === 'order'
+    const result = isOrder ? await fetchMpOrder(resourceId) : await fetchPayment(resourceId)
+    if (result.notFound) {
+      return json(200, {
+        ok: true,
+        ignored: true,
+        reason: isOrder ? 'orden inexistente' : 'pago inexistente',
+      })
+    }
+    if (result.error) return json(result.status, { error: result.error })
+
+    const mpOrder = isOrder ? result.data : null
+    const payment = isOrder ? firstMpPayment(mpOrder) : result.data
+
+    const externalReference = String(
+      (isOrder ? mpOrder?.external_reference : payment?.external_reference) ?? '',
+    ).trim()
+    if (!externalReference) {
+      return json(200, {
+        ok: true,
+        ignored: true,
+        reason: isOrder ? 'orden sin pedido asociado' : 'pago sin pedido asociado',
+      })
+    }
+
+    const paymentId = payment?.id ? String(payment.id) : null
+    const paymentStatus = String(payment?.status || '')
+    const statusDetail = String(payment?.status_detail || '')
+    const orderStatus = isOrder ? String(mpOrder?.status || '') : ''
+    const payerEmail = payment?.payer?.email || mpOrder?.payer?.email
+    // Estado interno: approved | rejected | pending.
+    const state = classifyMpPayment({ orderStatus, paymentStatus })
+    const base = {
+      orderId: externalReference,
+      paymentId,
+      mpOrderId: isOrder ? resourceId : undefined,
+      state,
+      status: paymentStatus,
+      statusDetail,
+    }
+
+    if (state === 'approved') {
+      const confirmation = await confirmPaidOrder(admin, {
+        orderId: externalReference,
+        paymentId,
+        payerEmail,
+      })
+
+      if (confirmation.ok) {
+        return json(200, { ok: true, ...base, duplicate: Boolean(confirmation.duplicate) })
+      }
+      if (confirmation.stockError) {
+        // Respondemos 200: reintentar no va a devolver el stock.
+        console.error(
+          `[webhook] Pedido ${externalReference} sin stock tras el pago ${paymentId}: ${confirmation.stockError}`,
+        )
+        return json(200, { ok: true, ...base, stockError: confirmation.stockError })
+      }
+      console.error(`[webhook] No pudimos confirmar el pedido ${externalReference}: ${confirmation.error}`)
+      return json(500, { error: confirmation.error || 'No pudimos confirmar el pedido.' })
+    }
+
+    if (state === 'rejected') {
+      const cancelled = await cancelOrder(admin, externalReference, paymentId)
+      return json(200, { ok: true, ...base, cancelled })
+    }
+
+    // pending / action_required / in_process: guardamos las referencias y
+    // esperamos la próxima notificación (o la consulta manual).
+    await setMpReferences(admin, externalReference, {
+      preferenceId: isOrder ? resourceId : undefined,
+      paymentId,
+    })
+    return json(200, { ok: true, ...base })
+  } catch (error) {
+    console.error('[webhook] Error inesperado:', error)
+    return json(500, { error: 'No pudimos procesar la notificación. Intentá de nuevo.' })
+  }
+}

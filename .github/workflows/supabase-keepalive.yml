@@ -1,0 +1,25 @@
+# Ping diario a Supabase para que el proyecto Free no se pause por inactividad.
+# Los proyectos Free de Supabase se pausan tras 7 días de poca actividad.
+#
+# Configurar en el repo (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL       https://<proj>.supabase.co   (sin barra final)
+#   SUPABASE_ANON_KEY  anon public key
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la base
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/stock?select=product_id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+          echo "HTTP $code"
+          test "$code" = "200"

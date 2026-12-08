@@ -1,31 +1,49 @@
+import { useEffect, useMemo, useState } from 'react'
+import Carousel from './react-bits/Carousel.jsx'
+import './react-bits/Carousel.css'
 import SplitText from './SplitText.jsx'
 
-const PHOTOS = [
-  { src: '/img/gallery-1.jpg', alt: 'Leather sneaker detail, studio shot' },
-  { src: '/img/gallery-2.png', alt: 'Sneakers on white background' },
-  { src: '/img/gallery-3.png', alt: 'Sneakers lying on satin fabric' },
-]
+const SLIDES = [2, 3, 4, 5, 1].map((n) => ({
+  image: `/img/catalog-${n}.jpg`,
+  alt: `Dunk IRD view ${n}`,
+}))
 
 export default function Gallery() {
+  const [active, setActive] = useState(0)
+  useEffect(() => {
+    document.getElementById('gallery')?.style.setProperty('padding-inline', '0')
+  }, [])
+  const items = useMemo(() => SLIDES, [])
   return (
     <section className="section gallery" id="gallery">
       <div className="container">
-        <p className="kicker">Gallery</p>
+        <p className="kicker">Galería</p>
         <h2 className="display gallery-title">
           <SplitText
             parts={[
-              { text: 'Shot on ' },
-              { text: 'film', className: 'grad-text' },
+              { text: 'Cada ' },
+              { text: 'ángulo', className: 'grad-text' },
             ]}
           />
         </h2>
-        <div className="gallery-grid">
-          {PHOTOS.map((p) => (
-            <figure className="gallery-item" key={p.src}>
-              <img src={p.src} alt={p.alt} loading="lazy" decoding="async" />
-            </figure>
-          ))}
-        </div>
+      </div>
+      <div className="gallery-carousel reveal">
+        <Carousel
+          items={items}
+          baseWidth={620}
+          aspectRatio={1.35}
+          effect="scale"
+          indicator="bars"
+          arrows
+          autoplay
+          autoplayDelay={3500}
+          pauseOnHover
+          loop
+          frame={false}
+          radius={14}
+          theme="dark"
+          onChange={setActive}
+        />
       </div>
     </section>
   )

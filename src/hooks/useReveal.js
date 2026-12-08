@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 
-/* Adds .is-visible to .reveal elements as they enter the viewport */
-export default function useReveal() {
+/* Adds .is-visible to .reveal elements as they enter the viewport.
+   Pass a `key` (e.g. the current route) so it re-observes after remounts. */
+export default function useReveal(key) {
   useEffect(() => {
-    const els = document.querySelectorAll('.reveal')
+    const els = document.querySelectorAll('.reveal:not(.is-visible)')
+    if (!els.length) return
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -13,9 +15,9 @@ export default function useReveal() {
           }
         })
       },
-      { threshold: 0.2 },
+      { threshold: 0.15, rootMargin: '0px 0px -8% 0px' },
     )
     els.forEach((el) => io.observe(el))
     return () => io.disconnect()
-  }, [])
+  }, [key])
 }

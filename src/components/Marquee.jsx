@@ -1,9 +1,10 @@
 const ITEMS = [
-  'Engineered motion',
-  'Drop 001',
-  'Zero-gravity foam',
-  'Built to demo',
-  'WebGL craft',
+  'Envío a todo el país',
+  'Talles 39 a 45',
+  'Cambio gratis 30 días',
+  'Pagás con Mercado Pago',
+  'Drop 001 · Aqua Gold',
+  'Retiro en Palermo',
 ]
 
 export default function Marquee() {

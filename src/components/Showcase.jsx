@@ -1,63 +1,69 @@
-import { useRef } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { Environment, Lightformer, useGLTF } from '@react-three/drei'
-import { modelUrl } from '../config/models.js'
-
+import { useEffect, useRef, useState } from 'react'
 import SplitText from './SplitText.jsx'
 
-/* The sneaker rotates with vertical scroll progress */
-function ScrollRotation() {
-  const group = useRef()
-  const { scene } = useGLTF(modelUrl)
+const HERO_IMG = '/img/hero-sneaker.png'
 
-  useFrame(() => {
-    if (!group.current) return
-    const el = document.getElementById('showcase')
-    const rect = el.getBoundingClientRect()
-    // -1 (below viewport) → 1 (above viewport); maps to a full turn
-    const progress = Math.min(1, Math.max(0,
-      (window.innerHeight - rect.top) / (window.innerHeight + rect.height)))
-    group.current.rotation.y = progress * Math.PI * 2
-    group.current.rotation.z = Math.sin(progress * Math.PI) * 0.15
-  })
-
-  return (
-    <group ref={group}>
-      <primitive object={scene} scale={1.15} position={[0, -0.2, 0]} />
-    </group>
-  )
-}
-
+/*
+ * Replace the WebGL spinner with a mouse-driven 3D tilt stage (CSS
+ * perspective + transform, no canvas): smoother on the GT 710, and the
+ * product photo keeps its true proportions.
+ */
 export default function Showcase() {
+  const stageRef = useRef(null)
+  const [tilt, setTilt] = useState({ x: 0, y: 0 })
+  const raf = useRef(0)
+
+  const onMove = (e) => {
+    const el = stageRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const px = (e.clientX - rect.left) / rect.width - 0.5   // -0.5..0.5
+    const py = (e.clientY - rect.top) / rect.height - 0.5
+    cancelAnimationFrame(raf.current)
+    raf.current = requestAnimationFrame(() => {
+      setTilt({ x: -py * 18, y: px * 26 })
+    })
+  }
+  const onLeave = () => {
+    cancelAnimationFrame(raf.current)
+    setTilt({ x: 0, y: 0 })
+  }
+
   return (
     <section className="section showcase" id="showcase">
       <div className="container">
-        <p className="kicker">The shoe</p>
+        <p className="kicker">El producto</p>
         <h2 className="display showcase-title">
           <SplitText
             parts={[
-              { text: 'One turn, ' },
-              { text: 'every angle', className: 'grad-text' },
+              { text: 'Un giro, ' },
+              { text: 'todos los ángulos', className: 'grad-text' },
             ]}
           />
         </h2>
       </div>
-      <div className="showcase-canvas">
-        <Canvas
-          camera={{ position: [0, 0, 3.4], fov: 40 }}
-          dpr={[1, 1.5]}
-          gl={{ antialias: false, powerPreference: 'high-performance' }}
+      <div
+        className="tilt-stage"
+        ref={stageRef}
+        onPointerMove={onMove}
+        onPointerLeave={onLeave}
+      >
+        <div
+          className="tilt-card"
+          style={{
+            transform:
+              'perspective(900px) rotateX(' + tilt.x + 'deg) rotateY(' + tilt.y + 'deg)',
+            '--mx': `${50 + tilt.y * 2.8}%`,
+            '--my': `${50 - tilt.x * 4}%`,
+          }}
         >
-          <ScrollRotation />
-          <ambientLight intensity={0.5} />
-          <Environment resolution={64}>
-            <Lightformer intensity={2} color="#ff2e92" position={[2, 2, 2]} />
-            <Lightformer intensity={2} color="#3ecfff" position={[-2, 1, -2]} />
-          </Environment>
-        </Canvas>
+          <img src={HERO_IMG} alt="" aria-hidden="true" draggable="false" />
+          <span className="tilt-glare" />
+          <span className="tilt-shadow" />
+        </div>
       </div>
       <p className="container copy-sub showcase-note">
-        Keep scrolling — the shoe turns a full lap per viewport.
+        Movés el mouse y la zapa sigue tu cursor.
       </p>
     </section>
   )

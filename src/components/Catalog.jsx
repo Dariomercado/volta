@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { PRODUCTS, SIZES } from '../config/products.js'
+import { money, waLink, igProfile } from '../config/site.js'
+import SplitText from './SplitText.jsx'
+import { useCart } from '../store/cart.jsx'
+import { WhatsAppIcon, InstagramIcon } from './Icons.jsx'
+import useStock from '../hooks/useStock.js'
+
+function CatalogCard({ product, idx, kicker }) {
+  const [selected, setSelected] = useState(null)
+  const { addItem, openCart } = useCart()
+  const { isSoldOut } = useStock()
+  const firstAvailable = SIZES.find((s) => !isSoldOut(product.id, s))
+  const href = `#/producto/${product.id}`
+
+  const quickAdd = () => {
+    const size = selected ?? firstAvailable
+    addItem(product.id, size)
+    setSelected(null)
+    openCart()
+  }
+
+  return (
+    <article className="catalog-card reveal" style={{ '--i': idx }}>
+      <a className="catalog-media" href={href} aria-label={`Ver ${product.name} ${product.colorway}`}>
+        <img className="catalog-img-a" src={product.images.main} alt={`${product.name} ${product.colorway}, par de frente`} loading="lazy" decoding="async" />
+        <img className="catalog-img-b" src={product.images.hover} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+        {product.tag && <span className="catalog-tag">{product.tag}</span>}
+      </a>
+
+      <div className="catalog-info">
+        <div className="catalog-head">
+          <h3 className="catalog-name">
+            <a href={href}>{product.name}</a>
+          </h3>
+          <p className="catalog-colorway">{product.colorway}</p>
+        </div>
+        <p className="catalog-short">{product.short}</p>
+        <p className="catalog-price">{money(product.price)}</p>
+      </div>
+
+      <div className="catalog-sizes" role="radiogroup" aria-label={`Talle de ${product.name}`}>
+        {SIZES.map((s) => {
+          const out = isSoldOut(product.id, s)
+          return (
+            <button
+              key={s}
+              role="radio"
+              aria-checked={selected === s}
+              disabled={out}
+              title={out ? 'Agotado' : undefined}
+              className={selected === s ? 'is-selected' : ''}
+              onClick={() => setSelected(s)}
+            >
+              {s.toLocaleString('es-AR')}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="catalog-actions">
+        <button className="catalog-add" onClick={quickAdd} disabled={!firstAvailable}>
+          <span className="catalog-add-label">
+            {selected ? `Agregar · ${selected.toLocaleString('es-AR')}` : 'Agregar'}
+          </span>
+          <span className="cta-beam" aria-hidden="true" />
+        </button>
+
+        <a
+          className="catalog-icon-btn is-wa"
+          href={waLink(`Hola! Quiero consultar por la ${product.name} ${product.colorway} (Art. ${product.art}).`)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Consultar por ${product.name} en WhatsApp`}
+          title="Consultar por WhatsApp"
+        >
+          <WhatsAppIcon />
+        </a>
+
+        <a
+          className="catalog-icon-btn is-ig"
+          href={igProfile()}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Ver ${product.name} en Instagram`}
+          title="Ver en Instagram"
+        >
+          <InstagramIcon />
+        </a>
+      </div>
+    </article>
+  )
+}
+
+export default function Catalog() {
+  return (
+    <section className="section catalog" id="catalog">
+      <div className="container">
+        <p className="kicker">Catálogo</p>
+        <h2 className="display catalog-title">
+          <SplitText
+            parts={[
+              { text: 'El ' },
+              { text: 'drop 001', className: 'grad-text' },
+            ]}
+          />
+        </h2>
+        <p className="catalog-intro">
+          Tres siluetas, talle por talle. Stock de demo: algunos talles figuran agotados,
+          igual que en la tienda real.
+        </p>
+        <div className="catalog-grid">
+          {PRODUCTS.map((product, idx) => (
+            <CatalogCard key={product.id} product={product} idx={idx} />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
