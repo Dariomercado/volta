@@ -1,6 +1,7 @@
 import { useAuth } from '../store/auth.jsx'
 import { useCart } from '../store/cart.jsx'
 import { money } from '../config/site.js'
+import OrdersList from './OrdersList.jsx'
 
 export default function AccountPage() {
   const { user, signOut, isLocalMode } = useAuth()
@@ -37,10 +38,7 @@ export default function AccountPage() {
             </dl>
 
             <h2 className="product-h2">Pedidos</h2>
-            <p className="account-empty">
-              Todavía no tenés pedidos. Cuando cierres tu primera compra va a
-              aparecer acá con su estado de envío.
-            </p>
+            <OrdersList />
 
             <div className="account-actions">
               <a className="hero-cta" href="#/checkout">Ir al checkout</a>

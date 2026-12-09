@@ -17,6 +17,7 @@ export default function CheckoutPage() {
   const [step, setStep] = useState(0)
   const [shipping, setShipping] = useState('domicilio')
   const [paid, setPaid] = useState(false)
+  const [payResult, setPayResult] = useState(null)
   const [payError, setPayError] = useState('')
   const [form, setForm] = useState({
     nombre: user?.user_metadata?.nombre || user?.name || '',
@@ -77,15 +78,30 @@ export default function CheckoutPage() {
   }
 
   if (paid) {
+    const approved = payResult?.state === 'approved'
     return (
       <section className="section auth-page">
         <div className="container auth-card">
-          <p className="kicker">Pedido confirmado</p>
-          <h1 className="display auth-title">¡Listo! Gracias por la compra</h1>
+          <p className="kicker">{approved ? 'Pago acreditado' : 'Pago en proceso'}</p>
+          <h1 className="display auth-title">
+            {approved ? '¡Listo! Gracias por la compra' : 'Estamos procesando tu pago'}
+          </h1>
           <p className="auth-sub">
-            Te mandamos el detalle a <b>{form.email}</b>. Esto es una demo: no se
-            procesó ningún pago real.
+            {approved
+              ? 'Tu pago fue aprobado por Mercado Pago y te mandamos el detalle por mail.'
+              : 'Mercado Pago está procesando el pago; te avisamos por mail cuando se acredite.'}
           </p>
+          {payResult && (
+            <dl className="account-data">
+              <div><dt>Pedido</dt><dd>#{String(payResult.orderId || '').slice(0, 8)}</dd></div>
+              {payResult.paymentId && (
+                <div><dt>Pago Mercado Pago</dt><dd>{payResult.paymentId}</dd></div>
+              )}
+              {payResult.total != null && (
+                <div><dt>Total</dt><dd>{money(payResult.total)}</dd></div>
+              )}
+            </dl>
+          )}
           <div className="auth-actions">
             <a className="hero-cta" href="#/cuenta">Ver mis pedidos</a>
             <a className="auth-link" href="#catalog">Seguir comprando</a>
@@ -177,6 +193,7 @@ export default function CheckoutPage() {
                   onPaid={(data) => {
                     const state = data?.state || data?.status
                     if (state === 'approved' || state === 'pending') {
+                      setPayResult(data)
                       clear()
                       setPaid(true)
                     } else {

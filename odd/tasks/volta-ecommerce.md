@@ -287,3 +287,27 @@ L36. Corte de sesion (2026-12-08). Estado: UI completa en espanol, catalogo real
    orden/stock/mail. DESPUES: migracion a TypeScript (elegida: tras confirmar el pago),
    firma x-signature del webhook, deploy a Vercel + envs + URL real del webhook,
    placeholders de site.js, cuenta fake de Instagram, performance pass y /jury.
+
+L37. PAGOS CONFIRMADOS de punta a punta (v1 completa):
+   - Credito: orden #1204b2eb "pagado" (ORDTST01M9CQ1S.../PAY01M9CQ1SAE...), dunk-onyx
+     talle 41 descontado 3->2.
+   - Debito: orden #615364c5 "pagado" (ORDTST01M9CYZ0.../PAY01M9CYZ0...), dunk-aqua
+     talle 42 descontado 4->3. Fix: normalizar paymentMethodType derivando del id
+     (deb* -> debit_card) cuando el brick no manda el tipo (400 Invalid value for property).
+   - 2 ordenes "cancelado" de intentos fallidos previos (validacion funciono, quedaron
+     huérfanas sin mp refs; limpian con SQL si molestan).
+   - Pantalla de exito muestra estado real (acreditado/en proceso) + nro de pedido + id MP.
+   - Pagina de cuenta lee pedidos reales de Supabase con RLS (OrdersList.jsx).
+   - Mail Brevo: la API respondio ok en el flujo; revisar spam del remitente Gmail.
+   - Webhook: queda para el deploy (URL publica); pagos con tarjeta son sincronicos.
+   - Log de debug del body eliminado (contenia token de tarjeta).
+
+L38. Corte de sesion (9/12). v1 de pagos CERRADA: credito y debito aprobados de punta a
+   punta (orden + items + stock descontado + refs MP + mail Brevo ok). Fixes: tipo de
+   tarjeta derivado del id (deb* -> debit_card), pantalla de exito con datos reales,
+   cuenta con pedidos reales (OrdersList.jsx), debug log del body eliminado (token).
+   2 ordenes 'cancelado' de intentos fallidos quedan en la DB (se borran con
+   delete from public.orders where estado='cancelado' and mp_payment_id is null).
+   PROXIMO RETOMAR: mail en spam? (revisar) -> deploy a Vercel (web + api/, envs
+   server-side, URL del webhook en panel MP, x-signature) -> TypeScript -> placeholders
+   site.js -> performance pass + /jury.

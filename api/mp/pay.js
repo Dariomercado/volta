@@ -64,9 +64,13 @@ function toAmount(value) {
 }
 
 /* El brick de tarjeta manda el tipo de medio de pago; por defecto, crédito. */
-function normalizePaymentMethodType(value) {
-  const type = String(value ?? '').trim().toLowerCase()
-  return PAYMENT_METHOD_TYPES.has(type) ? type : 'credit_card'
+function normalizePaymentMethodType(rawType, paymentMethodId) {
+  const type = String(rawType ?? '').trim().toLowerCase()
+  if (PAYMENT_METHOD_TYPES.has(type)) return type
+  // Fallback: derivar del id del medio (debvisa, debmaster, debnaranja...)
+  const id = String(paymentMethodId ?? '').trim().toLowerCase()
+  if (id.startsWith('deb')) return 'debit_card'
+  return 'credit_card'
 }
 
 /*
@@ -113,6 +117,7 @@ function validateOrder(body) {
 
   const paymentMethodType = normalizePaymentMethodType(
     pick(body, 'paymentMethodType', 'payment_method_type'),
+    paymentMethodId,
   )
 
   const installments = Number(body.installments ?? 1)
