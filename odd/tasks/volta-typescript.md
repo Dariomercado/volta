@@ -48,3 +48,13 @@ L2. Lote 1 (TS2) completado: 9 módulos hoja en TS/TSX (config/site.ts,
     Commit 37ae7c2.
 L3. Pendientes anotados para TS5 (strict): useStock rows!, cart byId(it.id)!
     y quitar extensiones .js/.jsx de los imports en App.jsx al convertirlo.
+
+L4. Lote 2b (resto de TS3) completo: App.tsx + 14 componentes a TSX (incluye
+    AuthPage y CartEmpty, omitidos en la enumeración), Carousel reemplazado por
+    Carousel-TS-CSS del registry sin @hugeicons (flechas unicode), imports
+    extensionless en App/AccountPage y en los 4 TSX que importaban módulos
+    convertidos. typecheck/build/lint en verde, mismos 12 warnings.
+    Commit c6fc6a3.
+L5. Pendientes anotados: src/main.jsx sigue importando './App.jsx' (resuelve,
+    limpiar en TS4/TS5); bundle creció 0.7kB aparente por entorno de build
+    distinto, no por el refactor.
