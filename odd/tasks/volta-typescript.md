@@ -39,3 +39,12 @@ L1. (Pedido) "bueno ahora vamos a pasar a migrar esto a typescript, vamos a
     guardar esta version por las dudas y si algo sale mal podemos volver a
     esta version que ya funciona" — punto de restauración: tag `v1-funcional`
     / branch `v1-javascript` (ff7ae8a), pusheados a GitHub.
+
+L2. Lote 1 (TS2) completado: 9 módulos hoja en TS/TSX (config/site.ts,
+    config/products.ts, lib/supabase.ts, hooks/use{Lenis,Reveal,SmoothAnchors,Stock}.ts,
+    store/{cart,auth}.tsx) con interfaces (Product, CartItem, AuthUser, StockRow) y
+    tipos de hooks/providers. Imports de 11 componentes actualizados a extensionless.
+    typecheck/build/lint en verde (mismos 12 warnings de oxlint que el base).
+    Commit 37ae7c2.
+L3. Pendientes anotados para TS5 (strict): useStock rows!, cart byId(it.id)!
+    y quitar extensiones .js/.jsx de los imports en App.jsx al convertirlo.
