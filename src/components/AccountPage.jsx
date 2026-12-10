@@ -1,6 +1,6 @@
-import { useAuth } from '../store/auth.jsx'
-import { useCart } from '../store/cart.jsx'
-import { money } from '../config/site.js'
+import { useAuth } from '../store/auth'
+import { useCart } from '../store/cart'
+import { money } from '../config/site'
 import OrdersList from './OrdersList.jsx'
 
 export default function AccountPage() {

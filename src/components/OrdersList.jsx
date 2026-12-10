@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../store/auth.jsx'
-import { getSupabase, hasSupabase } from '../lib/supabase.js'
-import { money } from '../config/site.js'
+import { useAuth } from '../store/auth'
+import { getSupabase, hasSupabase } from '../lib/supabase'
+import { money } from '../config/site'
 
 /* Traduce el estado interno a una etiqueta legible + color */
 const ESTADO = {

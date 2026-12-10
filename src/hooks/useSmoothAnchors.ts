@@ -1,16 +1,16 @@
 import { useEffect } from 'react'
-import { getLenis } from './useLenis.js'
+import { getLenis } from './useLenis'
 
 const NAV_OFFSET = 76
 let raf = 0
 
-export function cancelSmoothScroll() {
+export function cancelSmoothScroll(): void {
   if (raf) cancelAnimationFrame(raf)
   raf = 0
 }
 
 /* rAF tween on window.scrollTo — no dependency on Lenis internals */
-function tweenTo(el) {
+function tweenTo(el: Element): void {
   cancelSmoothScroll()
   const startY = window.scrollY
   const targetY = Math.max(0, el.getBoundingClientRect().top + startY - NAV_OFFSET)
@@ -23,9 +23,9 @@ function tweenTo(el) {
 
   const duration = Math.min(1600, 620 + Math.abs(delta) * 0.28)
   const t0 = performance.now()
-  const ease = (t) => 1 - Math.pow(1 - t, 3)
+  const ease = (t: number): number => 1 - Math.pow(1 - t, 3)
 
-  const step = (now) => {
+  const step = (now: number): void => {
     const p = Math.min(1, (now - t0) / duration)
     window.scrollTo(0, startY + delta * ease(p))
     if (p < 1) {
@@ -43,10 +43,11 @@ function tweenTo(el) {
  * section, glides to it, and records the hash with history.replaceState so no
  * hashchange handler can yank the page back to the top.
  */
-export default function useSmoothAnchors() {
+export default function useSmoothAnchors(): void {
   useEffect(() => {
-    const onClick = (event) => {
-      const link = event.target?.closest?.('a[href^="#"]')
+    const onClick = (event: MouseEvent): void => {
+      /* Sólo un Element tiene `.closest`; cualquier otro target se ignora */
+      const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null
       if (!link) return
       const href = link.getAttribute('href')
       if (!href || href.length < 2 || href.startsWith('#/')) return
@@ -62,7 +63,7 @@ export default function useSmoothAnchors() {
     }
 
     /* A manual wheel/touch interrupts the tween instead of fighting it */
-    const interrupt = () => {
+    const interrupt = (): void => {
       cancelSmoothScroll()
       getLenis()?.start?.()
     }

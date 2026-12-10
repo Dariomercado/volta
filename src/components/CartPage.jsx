@@ -1,5 +1,5 @@
-import { PRODUCTS } from '../config/products.js'
-import { useCart } from '../store/cart.jsx'
+import { PRODUCTS } from '../config/products'
+import { useCart } from '../store/cart'
 import CartEmpty from './CartEmpty.jsx'
 
 const ars = (n) => n.toLocaleString('es-AR', { maximumFractionDigits: 0 })

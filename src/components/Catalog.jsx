@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { PRODUCTS, SIZES } from '../config/products.js'
-import { money, waLink, igProfile } from '../config/site.js'
+import { PRODUCTS, SIZES } from '../config/products'
+import { money, waLink, igProfile } from '../config/site'
 import SplitText from './SplitText.jsx'
-import { useCart } from '../store/cart.jsx'
+import { useCart } from '../store/cart'
 import { WhatsAppIcon, InstagramIcon } from './Icons.jsx'
-import useStock from '../hooks/useStock.js'
+import useStock from '../hooks/useStock'
 
 function CatalogCard({ product, idx, kicker }) {
   const [selected, setSelected] = useState(null)

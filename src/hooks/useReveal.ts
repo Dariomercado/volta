@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 /* Adds .is-visible to .reveal elements as they enter the viewport.
    Pass a `key` (e.g. the current route) so it re-observes after remounts. */
-export default function useReveal(key) {
+export default function useReveal(key?: string): void {
   useEffect(() => {
     const els = document.querySelectorAll('.reveal:not(.is-visible)')
     if (!els.length) return

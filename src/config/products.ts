@@ -4,7 +4,30 @@
  * Por modelo: 1 = par de frente, 2 = lateral derecho, 3 = medial, 4 = talón, 5 = suela.
  */
 
-export const PRODUCTS = [
+/* Imágenes del modelo: par principal, hover y los índices planos de las vistas */
+export interface ProductImages {
+  main: string
+  hover: string
+  views: number[]
+}
+
+/* Producto del catálogo (datos estáticos del sitio) */
+export interface Product {
+  id: string
+  name: string
+  colorway: string
+  price: number
+  tag: string | null
+  art: string
+  origin: string
+  short: string
+  description: string
+  benefits: string[]
+  soldOut: number[]
+  images: ProductImages
+}
+
+export const PRODUCTS: Product[] = [
   {
     id: 'dunk-aqua',
     name: 'VOLTA Dunk Low',
@@ -77,6 +100,7 @@ export const PRODUCTS = [
 ]
 
 /* Talles disponibles en tienda (AR) */
-export const SIZES = [39, 39.5, 40, 41, 41.5, 42, 42.5, 43, 43.5, 44, 44.5, 45]
+export const SIZES: number[] = [39, 39.5, 40, 41, 41.5, 42, 42.5, 43, 43.5, 44, 44.5, 45]
 
-export const getProduct = (id) => PRODUCTS.find((p) => p.id === id)
+export const getProduct = (id: string): Product | undefined =>
+  PRODUCTS.find((p) => p.id === id)

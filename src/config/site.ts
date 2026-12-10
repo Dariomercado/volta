@@ -7,9 +7,10 @@ export const SITE = {
   instagramHandle: 'volta.shoes',
 }
 
-export const waLink = (message) =>
+export const waLink = (message: string): string =>
   `https://wa.me/${SITE.whatsappNumber}?text=${encodeURIComponent(message)}`
 
-export const igProfile = () => `https://www.instagram.com/${SITE.instagramHandle}/`
+export const igProfile = (): string => `https://www.instagram.com/${SITE.instagramHandle}/`
 
-export const money = (n) => `ARS ${n.toLocaleString('es-AR', { maximumFractionDigits: 0 })}`
+export const money = (n: number): string =>
+  `ARS ${n.toLocaleString('es-AR', { maximumFractionDigits: 0 })}`

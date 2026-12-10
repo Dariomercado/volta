@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAuth } from '../store/auth.jsx'
+import { useAuth } from '../store/auth'
 
 export default function AuthPage() {
   const { signIn, signUp, user, isLocalMode } = useAuth()

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useCart } from '../store/cart.jsx'
-import { useAuth } from '../store/auth.jsx'
+import { useCart } from '../store/cart'
+import { useAuth } from '../store/auth'
 
 const SECTIONS = [
   { id: 'catalog', href: '#catalog' },

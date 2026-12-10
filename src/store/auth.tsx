@@ -1,12 +1,59 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { getSupabase, hasSupabase } from '../lib/supabase.js'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { User as SupabaseUser } from '@supabase/supabase-js'
+import { getSupabase, hasSupabase } from '../lib/supabase'
 
-const AuthContext = createContext(null)
+/* Usuario simulado cuando no hay Supabase (modo local) */
+export interface LocalUser {
+  id: string
+  email: string
+  name?: string
+  local: true
+  user_metadata?: { nombre?: string }
+}
+
+/* Usuario de la tienda: el de Supabase o el de modo local */
+export type AuthUser = (SupabaseUser & { name?: string }) | LocalUser
+
+/* Credenciales que mandan los formularios */
+export interface SignUpCredentials {
+  email: string
+  password: string
+  name?: string
+}
+
+export interface SignInCredentials {
+  email: string
+  password: string
+}
+
+/* Resultado de auth: mismo shape para éxito y error */
+export interface AuthResult {
+  ok: boolean
+  error?: string
+  local?: boolean
+  needsConfirm?: boolean
+}
+
+/* API que expone el contexto de sesión */
+export interface AuthApi {
+  user: AuthUser | null
+  loading: boolean
+  isLocalMode: boolean
+  signUp: (credentials: SignUpCredentials) => Promise<AuthResult>
+  signIn: (credentials: SignInCredentials) => Promise<AuthResult>
+  signOut: () => Promise<void>
+}
+
+interface AuthProviderProps {
+  children: ReactNode
+}
+
+const AuthContext = createContext<AuthApi | null>(null)
 const LOCAL_KEY = 'volta-auth-local'
 
-const readLocal = () => {
+const readLocal = (): AuthUser | null => {
   try {
-    return JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null')
+    return JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null') as AuthUser | null
   } catch {
     return null
   }
@@ -17,13 +64,13 @@ const readLocal = () => {
  * - Con Supabase configurado: auth real (registro, login, logout, sesión persistente).
  * - Sin Supabase: "modo local" para poder recorrer el flujo en la demo.
  */
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => (hasSupabase ? null : readLocal()))
+export function AuthProvider({ children }: AuthProviderProps) {
+  const [user, setUser] = useState<AuthUser | null>(() => (hasSupabase ? null : readLocal()))
   const [loading, setLoading] = useState(hasSupabase)
 
   useEffect(() => {
     let alive = true
-    let sub = null
+    let sub: { unsubscribe: () => void } | null = null
 
     ;(async () => {
       const supabase = await getSupabase()
@@ -49,8 +96,8 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const api = useMemo(() => {
-    const persistLocal = (nextUser) => {
+  const api = useMemo<AuthApi>(() => {
+    const persistLocal = (nextUser: AuthUser | null) => {
       setUser(nextUser)
       try {
         if (nextUser) localStorage.setItem(LOCAL_KEY, JSON.stringify(nextUser))
@@ -105,7 +152,7 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={api}>{children}</AuthContext.Provider>
 }
 
-export function useAuth() {
+export function useAuth(): AuthApi {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth debe usarse dentro de <AuthProvider>')
   return ctx

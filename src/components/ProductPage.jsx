@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { getProduct, PRODUCTS, SIZES } from '../config/products.js'
-import { money, waLink, igProfile } from '../config/site.js'
-import { useCart } from '../store/cart.jsx'
-import useReveal from '../hooks/useReveal.js'
+import { getProduct, PRODUCTS, SIZES } from '../config/products'
+import { money, waLink, igProfile } from '../config/site'
+import { useCart } from '../store/cart'
+import useReveal from '../hooks/useReveal'
 import { WhatsAppIcon, InstagramIcon } from './Icons.jsx'
-import useStock from '../hooks/useStock.js'
+import useStock from '../hooks/useStock'
 
 export default function ProductPage({ id }) {
   const product = getProduct(id)
