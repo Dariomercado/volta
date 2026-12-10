@@ -1,5 +1,5 @@
 import useReveal from '../hooks/useReveal'
-import SplitText from './SplitText.jsx'
+import SplitText from './SplitText'
 
 export default function Manifesto() {
   useReveal()

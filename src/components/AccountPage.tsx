@@ -1,7 +1,13 @@
-import { useAuth } from '../store/auth'
+import { useAuth, type AuthUser } from '../store/auth'
 import { useCart } from '../store/cart'
 import { money } from '../config/site'
-import OrdersList from './OrdersList.jsx'
+import OrdersList from './OrdersList'
+
+/* Nombre visible: metadata de la sesión, alias local o parte local del email */
+const displayName = (user: AuthUser): string =>
+  (user.user_metadata as { nombre?: string } | undefined)?.nombre ||
+  user.name ||
+  user.email.split('@')[0]
 
 export default function AccountPage() {
   const { user, signOut, isLocalMode } = useAuth()
@@ -20,7 +26,7 @@ export default function AccountPage() {
     )
   }
 
-  const name = user.user_metadata?.nombre || user.name || user.email.split('@')[0]
+  const name = displayName(user)
 
   return (
     <section className="section account-page">

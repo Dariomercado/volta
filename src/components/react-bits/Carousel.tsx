@@ -1,12 +1,90 @@
 'use client';
 
-import { isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  isValidElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode
+} from 'react';
 
 import './Carousel.css';
 
+export interface CarouselItem {
+  id?: string | number;
+  title?: ReactNode;
+  description?: ReactNode;
+  icon?: ReactNode;
+  image?: string;
+  alt?: string;
+}
+
+export type CarouselEntry = CarouselItem | string | ReactElement;
+
+export interface CarouselProps {
+  items?: CarouselEntry[];
+  baseWidth?: number | string;
+  aspectRatio?: number;
+  peek?: number;
+  gap?: number;
+  radius?: number;
+  frame?: boolean;
+  effect?: 'tilt' | 'slide' | 'scale' | 'fade' | 'cube';
+  indicator?: 'dots' | 'bars' | 'counter' | 'none';
+  arrows?: boolean;
+  autoplay?: boolean;
+  autoplayDelay?: number;
+  pauseOnHover?: boolean;
+  loop?: boolean;
+  draggable?: boolean;
+  round?: boolean;
+  initialIndex?: number;
+  theme?: 'dark' | 'light';
+  onChange?: (index: number) => void;
+  className?: string;
+  style?: CSSProperties;
+}
+
+type Settings = {
+  count: number;
+  mode: string;
+  width: number;
+  bleed: number;
+  inset: number;
+  cardWidth: number;
+  span: number;
+  loop: boolean;
+  autoplay: boolean;
+  autoplayDelay: number;
+  pauseOnHover: boolean;
+  draggable: boolean;
+  bars: boolean;
+  shade: number;
+};
+
+type Drag = {
+  id: number;
+  x: number;
+  y: number;
+  p: number;
+  from: number;
+  moved: boolean;
+  samples: [number, number][];
+};
+
+type Engine = {
+  goTo: (index: number) => void;
+  step: (direction: number, auto?: boolean) => void;
+  sync: () => void;
+};
+
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-const DEFAULT_ITEMS = [
+/* Items de demo: sin icono porque el proyecto no instala @hugeicons */
+const DEFAULT_ITEMS: CarouselItem[] = [
   {
     id: 1,
     title: 'Swipe with momentum',
@@ -39,7 +117,7 @@ const DEFAULT_ITEMS = [
   }
 ];
 
-const THEMES = {
+const THEMES: Record<string, Record<string, string>> = {
   dark: {
     '--carousel-frame': 'rgba(38, 35, 46, 0.66)',
     '--carousel-frame-edge': 'rgba(255, 255, 255, 0.08)',
@@ -80,26 +158,26 @@ const EFFECTS = ['tilt', 'slide', 'scale', 'fade', 'cube'];
 const STIFFNESS = 150;
 const DAMPING = 24;
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const wrap = (value, count) => ((value % count) + count) % count;
-const nearest = (offset, count) => wrap(offset + count / 2, count) - count / 2;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const wrap = (value: number, count: number) => ((value % count) + count) % count;
+const nearest = (offset: number, count: number) => wrap(offset + count / 2, count) - count / 2;
 
-const smootherstep = t => t * t * t * (t * (t * 6 - 15) + 10);
+const smootherstep = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
-const edgeMask = size => {
+const edgeMask = (size: number) => {
   const stops = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(t => [smootherstep(t).toFixed(3), (t * size).toFixed(1)]);
   const left = stops.map(([alpha, x]) => `rgba(0, 0, 0, ${alpha}) ${x}px`);
   const right = [...stops].reverse().map(([alpha, x]) => `rgba(0, 0, 0, ${alpha}) calc(100% - ${x}px)`);
   return `linear-gradient(to right, ${[...left, ...right].join(', ')})`;
 };
 
-const band = (value, max) => {
+const band = (value: number, max: number) => {
   if (value < 0) return -0.3 * (1 - Math.exp(value / 0.55));
   if (value > max) return max + 0.3 * (1 - Math.exp((max - value) / 0.55));
   return value;
 };
 
-const pose = (index, position, s) => {
+const pose = (index: number, position: number, s: Settings) => {
   const offset = s.loop ? nearest(index - position, s.count) : index - position;
   const distance = Math.abs(offset);
   const near = Math.min(distance, 1);
@@ -143,15 +221,18 @@ const pose = (index, position, s) => {
   return result;
 };
 
-const keyOf = (item, index) => {
+const keyOf = (item: CarouselEntry, index: number) => {
   if (isValidElement(item)) return item.key ?? index;
-  if (typeof item === 'object' && item?.id != null) return item.id;
+  if (typeof item === 'object' && item !== null && item.id != null) return item.id;
   return index;
 };
 
-const Chevron = ({ flip }) => <span aria-hidden="true">{flip ? '←' : '→'}</span>;
+/* Flechas sin dependencias: el registry las dibujaba con @hugeicons */
+const Chevron = ({ flip = false }: { flip?: boolean }) => (
+  <span aria-hidden="true">{flip ? '←' : '→'}</span>
+);
 
-const Card = ({ item, round, compact }) => {
+const Card = ({ item, round, compact }: { item: CarouselEntry; round: boolean; compact: boolean }) => {
   if (isValidElement(item)) {
     return (
       <div className={`carousel-card is-custom${round ? ' is-round' : ''}`}>
@@ -160,7 +241,13 @@ const Card = ({ item, round, compact }) => {
       </div>
     );
   }
-  const { image, alt = '', icon: mark, title, description } = typeof item === 'string' ? { image: item } : (item ?? {});
+  const {
+    image,
+    alt = '',
+    icon: mark,
+    title,
+    description
+  }: CarouselItem = typeof item === 'string' ? { image: item } : (item ?? {});
   const text = Boolean(title || description);
   return (
     <div className={`carousel-card${image ? ' has-image' : ''}${round ? ' is-round' : ''}`}>
@@ -200,18 +287,18 @@ export default function Carousel({
   onChange,
   className = '',
   style
-}) {
+}: CarouselProps) {
   const count = items.length;
   const mode = EFFECTS.includes(effect) ? effect : 'tilt';
   const stacked = mode === 'fade' || mode === 'cube';
-  const rootRef = useRef(null);
-  const stageRef = useRef(null);
-  const viewportRef = useRef(null);
-  const slideRefs = useRef([]);
-  const shadeRefs = useRef([]);
-  const fillRefs = useRef([]);
-  const counterRef = useRef(null);
-  const engineRef = useRef(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const shadeRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const fillRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const counterRef = useRef<HTMLSpanElement>(null);
+  const engineRef = useRef<Engine | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const ratio = clamp(aspectRatio, 0.3, 4);
@@ -231,7 +318,7 @@ export default function Carousel({
   const clipped = !frame && !stacked;
   const bleed = clipped ? Math.round(Math.min(48, cardWidth * 0.12)) : 0;
   const inset = bleed + (width - cardWidth) / 2;
-  const settings = {
+  const settings: Settings = {
     count,
     mode,
     width,
@@ -266,17 +353,17 @@ export default function Carousel({
       hovered: false,
       focused: false,
       visible: true,
-      drag: null,
+      drag: null as Drag | null,
       wheeling: false,
-      wheelTimer: 0,
+      wheelTimer: 0 as number,
       suppress: false,
       last: 0
     };
     let raf = 0;
     let alive = true;
 
-    const unit = s => (s.mode === 'fade' || s.mode === 'cube' ? s.cardWidth : s.span);
-    const limit = (s, value) => (s.loop ? value : clamp(value, 0, s.count - 1));
+    const unit = (s: Settings) => (s.mode === 'fade' || s.mode === 'cube' ? s.cardWidth : s.span);
+    const limit = (s: Settings, value: number) => (s.loop ? value : clamp(value, 0, s.count - 1));
 
     const apply = () => {
       const s = settingsRef.current;
@@ -309,7 +396,7 @@ export default function Carousel({
       setActive(index);
     };
 
-    const paused = s =>
+    const paused = (s: Settings) =>
       (s.pauseOnHover && state.hovered) ||
       state.focused ||
       Boolean(state.drag) ||
@@ -317,7 +404,7 @@ export default function Carousel({
       !state.visible ||
       document.hidden;
 
-    const tick = now => {
+    const tick = (now: number) => {
       raf = 0;
       if (!alive) return;
       const s = settingsRef.current;
@@ -361,7 +448,7 @@ export default function Carousel({
       if (!raf && alive) raf = requestAnimationFrame(tick);
     };
 
-    const moveTo = target => {
+    const moveTo = (target: number) => {
       state.target = target;
       state.elapsed = 0;
       announce();
@@ -369,7 +456,7 @@ export default function Carousel({
       wake();
     };
 
-    const step = (direction, auto = false) => {
+    const step = (direction: number, auto = false) => {
       const s = settingsRef.current;
       if (s.count < 2) return;
       let next = Math.round(state.target) + direction;
@@ -380,7 +467,7 @@ export default function Carousel({
       moveTo(next);
     };
 
-    const goTo = index => {
+    const goTo = (index: number) => {
       const s = settingsRef.current;
       if (!s.count) return;
       const goal = clamp(Math.round(index), 0, s.count - 1);
@@ -388,7 +475,7 @@ export default function Carousel({
       moveTo(s.loop ? current + nearest(goal - wrap(current, s.count), s.count) : goal);
     };
 
-    const onPointerDown = event => {
+    const onPointerDown = (event: PointerEvent) => {
       const s = settingsRef.current;
       if (!s.draggable || (event.pointerType === 'mouse' && event.button !== 0)) return;
       state.drag = {
@@ -402,7 +489,7 @@ export default function Carousel({
       };
     };
 
-    const onPointerMove = event => {
+    const onPointerMove = (event: PointerEvent) => {
       const drag = state.drag;
       if (!drag || event.pointerId !== drag.id) return;
       const s = settingsRef.current;
@@ -431,7 +518,7 @@ export default function Carousel({
       apply();
     };
 
-    const onPointerUp = event => {
+    const onPointerUp = (event: PointerEvent) => {
       const drag = state.drag;
       if (!drag || event.pointerId !== drag.id) return;
       state.drag = null;
@@ -445,7 +532,10 @@ export default function Carousel({
         state.suppress = false;
       }, 0);
       const s = settingsRef.current;
-      const sample = drag.samples.find(([time]) => event.timeStamp - time < 90) ?? [event.timeStamp, event.clientX];
+      const sample: [number, number] = drag.samples.find(([time]) => event.timeStamp - time < 90) ?? [
+        event.timeStamp,
+        event.clientX
+      ];
       const elapsed = Math.max(16, event.timeStamp - sample[0]);
       const velocity = clamp(((sample[1] - event.clientX) / elapsed) * (1000 / unit(s)), -12, 12);
       const travelled = state.p - drag.from;
@@ -460,14 +550,14 @@ export default function Carousel({
       moveTo(target);
     };
 
-    const onClickCapture = event => {
+    const onClickCapture = (event: MouseEvent) => {
       if (!state.suppress) return;
       event.preventDefault();
       event.stopPropagation();
       state.suppress = false;
     };
 
-    const onWheel = event => {
+    const onWheel = (event: WheelEvent) => {
       const s = settingsRef.current;
       if (!s.draggable || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
       event.preventDefault();
@@ -485,11 +575,11 @@ export default function Carousel({
       }, 120);
     };
 
-    const onKeyDown = event => {
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]'))
         return;
       const s = settingsRef.current;
-      const keys = {
+      const keys: Record<string, () => void> = {
         ArrowRight: () => step(1),
         ArrowLeft: () => step(-1),
         Home: () => goTo(0),
@@ -517,8 +607,8 @@ export default function Carousel({
       }
     };
 
-    const onFocusOut = event => {
-      if (root.contains(event.relatedTarget)) return;
+    const onFocusOut = (event: FocusEvent) => {
+      if (root.contains(event.relatedTarget as Node | null)) return;
       state.focused = false;
       wake();
     };
@@ -710,14 +800,16 @@ export default function Carousel({
     <div
       ref={rootRef}
       className={`carousel-container${frame ? ' has-frame' : ''}${round ? ' is-round' : ''}${className ? ` ${className}` : ''}`}
-      style={{
-        ...(THEMES[theme] ?? THEMES.dark),
-        '--carousel-radius': `${round ? 9999 : Math.max(0, radius)}px`,
-        '--carousel-scale': clamp(cardWidth / 300, 0.86, 1),
-        width: typeof maxWidth === 'number' ? '100%' : maxWidth,
-        maxWidth: typeof maxWidth === 'number' ? maxWidth : undefined,
-        ...style
-      }}
+      style={
+        {
+          ...(THEMES[theme] ?? THEMES.dark),
+          '--carousel-radius': `${round ? 9999 : Math.max(0, radius)}px`,
+          '--carousel-scale': clamp(cardWidth / 300, 0.86, 1),
+          width: typeof maxWidth === 'number' ? '100%' : maxWidth,
+          maxWidth: typeof maxWidth === 'number' ? maxWidth : undefined,
+          ...style
+        } as CSSProperties
+      }
       role="region"
       aria-roledescription="carousel"
       aria-label="Carousel"
@@ -747,16 +839,18 @@ export default function Carousel({
                   slideRefs.current[index] = element;
                 }}
                 className="carousel-slide"
-                style={{
-                  left: inset,
-                  width: cardWidth,
-                  height: cardHeight,
-                  transform: initial.transform,
-                  opacity: initial.opacity,
-                  visibility: initial.visible ? 'visible' : 'hidden',
-                  zIndex: initial.layer,
-                  '--carousel-focus': initial.focus
-                }}
+                style={
+                  {
+                    left: inset,
+                    width: cardWidth,
+                    height: cardHeight,
+                    transform: initial.transform,
+                    opacity: initial.opacity,
+                    visibility: initial.visible ? 'visible' : 'hidden',
+                    zIndex: initial.layer,
+                    '--carousel-focus': initial.focus
+                  } as CSSProperties
+                }
                 data-current={index === active ? 'true' : undefined}
                 role="group"
                 aria-roledescription="slide"

@@ -1,5 +1,5 @@
 import { waLink } from '../config/site'
-import { WhatsAppIcon } from './Icons.jsx'
+import { WhatsAppIcon } from './Icons'
 
 /* Botón flotante de WhatsApp: circular, con el glifo de WhatsApp */
 export default function FloatingWhatsApp() {

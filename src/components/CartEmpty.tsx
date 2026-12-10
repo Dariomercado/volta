@@ -1,5 +1,10 @@
+/* Props: texto de la nota que acompaña a la ilustración */
+interface CartEmptyProps {
+  note?: string
+}
+
 /* Shared empty-cart state with a neon-tinted SVG illustration */
-export default function CartEmpty({ note = 'Tu carrito está vacío. El drop 001 sigue disponible.' }) {
+export default function CartEmpty({ note = 'Tu carrito está vacío. El drop 001 sigue disponible.' }: CartEmptyProps) {
   return (
     <div className="cart-empty">
       <svg viewBox="0 0 120 96" className="cart-empty-svg" aria-hidden="true">

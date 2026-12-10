@@ -1,28 +1,40 @@
 import { useEffect, useState } from 'react'
-import Nav from './components/Nav.jsx'
-import Hero from './components/Hero.jsx'
-import Marquee from './components/Marquee.jsx'
-import Manifesto from './components/Manifesto.jsx'
-import Showcase from './components/Showcase.jsx'
-import Catalog from './components/Catalog.jsx'
-import Gallery from './components/Gallery.jsx'
-import Footer from './components/Footer.jsx'
-import CartDrawer from './components/CartDrawer.jsx'
-import CartPage from './components/CartPage.jsx'
-import ProductPage from './components/ProductPage.jsx'
-import AuthPage from './components/AuthPage.jsx'
-import AccountPage from './components/AccountPage.jsx'
-import CheckoutPage from './components/CheckoutPage.jsx'
-import FloatingWhatsApp from './components/FloatingWhatsApp.jsx'
-import Divider from './components/Divider.jsx'
-import { CartProvider } from './store/cart.jsx'
-import { AuthProvider } from './store/auth.jsx'
-import useLenis from './hooks/useLenis.js'
-import useReveal from './hooks/useReveal.js'
-import useSmoothAnchors from './hooks/useSmoothAnchors.js'
+import Nav from './components/Nav'
+import Hero from './components/Hero'
+import Marquee from './components/Marquee'
+import Manifesto from './components/Manifesto'
+import Showcase from './components/Showcase'
+import Catalog from './components/Catalog'
+import Gallery from './components/Gallery'
+import Footer from './components/Footer'
+import CartDrawer from './components/CartDrawer'
+import CartPage from './components/CartPage'
+import ProductPage from './components/ProductPage'
+import AuthPage from './components/AuthPage'
+import AccountPage from './components/AccountPage'
+import CheckoutPage from './components/CheckoutPage'
+import FloatingWhatsApp from './components/FloatingWhatsApp'
+import Divider from './components/Divider'
+import { CartProvider } from './store/cart'
+import { AuthProvider } from './store/auth'
+import useLenis from './hooks/useLenis'
+import useReveal from './hooks/useReveal'
+import useSmoothAnchors from './hooks/useSmoothAnchors'
+
+/* Ruta activa. Solo la de producto lleva id; el resto no tiene datos extra */
+type Route =
+  | { name: 'home' }
+  | { name: 'cart' }
+  | { name: 'auth' }
+  | { name: 'account' }
+  | { name: 'checkout' }
+  | { name: 'product'; id: string }
+
+/* Id de la ruta cuando lo tiene (producto); cadena vacía para el resto */
+const routeId = (route: Route): string => (route.name === 'product' ? route.id : '')
 
 /* Rutas por hash: #/carrito, #/producto/<id>; cualquier otra cosa es la home */
-function parseRoute(hash) {
+function parseRoute(hash: string): Route {
   if (hash === '#/carrito' || hash === '#/cart') return { name: 'cart' }
   if (hash === '#/ingresar' || hash === '#/login') return { name: 'auth' }
   if (hash === '#/cuenta') return { name: 'account' }
@@ -32,15 +44,15 @@ function parseRoute(hash) {
   return { name: 'home' }
 }
 
-function useHashRoute() {
-  const [route, setRoute] = useState(() => parseRoute(window.location.hash))
+function useHashRoute(): Route {
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash))
 
   useEffect(() => {
     const onChange = () => {
       const next = parseRoute(window.location.hash)
       setRoute((prev) => {
         // Solo una ruta distinta reinicia el scroll; los anchors no lo hacen
-        if (prev.name !== next.name || prev.id !== next.id) window.scrollTo(0, 0)
+        if (prev.name !== next.name || routeId(prev) !== routeId(next)) window.scrollTo(0, 0)
         return next
       })
     }
@@ -55,7 +67,7 @@ export default function App() {
   const route = useHashRoute()
   useLenis()
   useSmoothAnchors()
-  useReveal(`${route.name}-${route.id || ''}`)
+  useReveal(`${route.name}-${routeId(route)}`)
 
   return (
     <AuthProvider>

@@ -3,7 +3,7 @@ import { getProduct, PRODUCTS, SIZES } from '../config/products'
 import { money, waLink, igProfile } from '../config/site'
 import { useCart } from '../store/cart'
 import useReveal from '../hooks/useReveal'
-import { WhatsAppIcon, InstagramIcon } from './Icons.jsx'
+import { WhatsAppIcon, InstagramIcon } from './Icons'
 import useStock from '../hooks/useStock'
 
 /* Props de la página de producto: el id sale de la ruta */

@@ -1,15 +1,29 @@
-import { useState } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useAuth } from '../store/auth'
+
+/* Modo del formulario: ingresar o crear cuenta */
+type AuthMode = 'login' | 'register'
+
+/* Campos del formulario de sesión */
+interface AuthForm {
+  name: string
+  email: string
+  password: string
+}
+
+/* Campo del formulario que se está editando */
+type AuthField = keyof AuthForm
 
 export default function AuthPage() {
   const { signIn, signUp, user, isLocalMode } = useAuth()
-  const [mode, setMode] = useState('login')
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [mode, setMode] = useState<AuthMode>('login')
+  const [form, setForm] = useState<AuthForm>({ name: '', email: '', password: '' })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const set = (k: AuthField) => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }))
 
   if (user) {
     return (
@@ -27,18 +41,16 @@ export default function AuthPage() {
     )
   }
 
-  const submit = async (e) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
     setNotice('')
     setBusy(true)
-    const action = mode === 'login' ? signIn : signUp
-    const payload =
+    /* Mismo payload que antes: login sin nombre, registro con nombre */
+    const res =
       mode === 'login'
-        ? { email: form.email, password: form.password }
-        : { email: form.email, password: form.password, name: form.name }
-
-    const res = await action(payload)
+        ? await signIn({ email: form.email, password: form.password })
+        : await signUp({ email: form.email, password: form.password, name: form.name })
     setBusy(false)
 
     if (!res.ok) {

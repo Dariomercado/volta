@@ -1,4 +1,9 @@
-export function WhatsAppIcon({ className = '' }) {
+/* Props comunes de los iconos inline: clases extra opcionales */
+export interface IconProps {
+  className?: string
+}
+
+export function WhatsAppIcon({ className = '' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon-wa ${className}`}>
       <path
@@ -9,7 +14,7 @@ export function WhatsAppIcon({ className = '' }) {
   )
 }
 
-export function InstagramIcon({ className = '' }) {
+export function InstagramIcon({ className = '' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon-ig ${className}`}>
       <rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.4" fill="none" stroke="currentColor" strokeWidth="2" />

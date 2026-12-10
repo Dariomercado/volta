@@ -1,4 +1,16 @@
-const COLUMNS = [
+/* Link del pie */
+interface FooterLink {
+  label: string
+  href: string
+}
+
+/* Columna del pie: título y sus links */
+interface FooterColumn {
+  title: string
+  links: FooterLink[]
+}
+
+const COLUMNS: FooterColumn[] = [
   {
     title: 'Tienda',
     links: [

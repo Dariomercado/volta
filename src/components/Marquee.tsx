@@ -1,4 +1,5 @@
-const ITEMS = [
+/* Mensajes de la cinta infinita */
+const ITEMS: string[] = [
   'Envío a todo el país',
   'Talles 39 a 45',
   'Cambio gratis 30 días',
@@ -8,6 +9,7 @@ const ITEMS = [
 ]
 
 export default function Marquee() {
+  /* Se triplica la lista para que el loop del CSS no muestre el corte */
   const track = [...ITEMS, ...ITEMS, ...ITEMS]
   return (
     <div className="marquee" aria-hidden="true">

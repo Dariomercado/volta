@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import Carousel from './react-bits/Carousel.jsx'
+import Carousel from './react-bits/Carousel'
 import './react-bits/Carousel.css'
-import SplitText from './SplitText.jsx'
+import SplitText from './SplitText'
 
-const SLIDES = [2, 3, 4, 5, 1].map((n) => ({
+/* Slide de la galería: ruta de la imagen y texto alternativo */
+interface GallerySlide {
+  image: string
+  alt: string
+}
+
+const SLIDES: GallerySlide[] = [2, 3, 4, 5, 1].map((n) => ({
   image: `/img/catalog-${n}.jpg`,
   alt: `Dunk IRD view ${n}`,
 }))

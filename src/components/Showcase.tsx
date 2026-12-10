@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import SplitText from './SplitText.jsx'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import SplitText from './SplitText'
 
 const HERO_IMG = '/img/hero-sneaker.png'
+
+/* Inclinación de la tarjeta en grados: x = eje vertical, y = eje horizontal */
+interface Tilt {
+  x: number
+  y: number
+}
 
 /*
  * Replace the WebGL spinner with a mouse-driven 3D tilt stage (CSS
@@ -9,11 +15,11 @@ const HERO_IMG = '/img/hero-sneaker.png'
  * product photo keeps its true proportions.
  */
 export default function Showcase() {
-  const stageRef = useRef(null)
-  const [tilt, setTilt] = useState({ x: 0, y: 0 })
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 })
   const raf = useRef(0)
 
-  const onMove = (e) => {
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const el = stageRef.current
     if (!el) return
     const rect = el.getBoundingClientRect()
@@ -55,7 +61,7 @@ export default function Showcase() {
               'perspective(900px) rotateX(' + tilt.x + 'deg) rotateY(' + tilt.y + 'deg)',
             '--mx': `${50 + tilt.y * 2.8}%`,
             '--my': `${50 - tilt.x * 4}%`,
-          }}
+          } as CSSProperties}
         >
           <img src={HERO_IMG} alt="" aria-hidden="true" draggable="false" />
           <span className="tilt-glare" />

@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useCart } from '../store/cart'
-import { useAuth } from '../store/auth'
+import { useAuth, type AuthUser } from '../store/auth'
 
-const SECTIONS = [
+/* Secciones que se resaltan en el nav según el scroll */
+interface NavSection {
+  id: string
+  href: string
+}
+
+const SECTIONS: NavSection[] = [
   { id: 'catalog', href: '#catalog' },
   { id: 'gallery', href: '#gallery' },
 ]
+
+/* Nombre visible: metadata de la sesión, alias local o parte local del email */
+const displayName = (user: AuthUser): string =>
+  (user.user_metadata as { nombre?: string } | undefined)?.nombre ||
+  user.name ||
+  user.email.split('@')[0]
 
 export default function Nav() {
   const [active, setActive] = useState('')
@@ -43,9 +55,7 @@ export default function Nav() {
           {count > 0 && <span className="cart-badge">{count}</span>}
         </button>
         <a href={user ? '#/cuenta' : '#/ingresar'} className="nav-account">
-          {user
-            ? (user.user_metadata?.nombre || user.name || user.email.split('@')[0])
-            : 'Ingresar'}
+          {user ? displayName(user) : 'Ingresar'}
         </a>
       </nav>
     </header>

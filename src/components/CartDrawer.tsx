@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useCart, type CartRow as CartRowItem } from '../store/cart'
-import CartEmpty from './CartEmpty.jsx'
+import CartEmpty from './CartEmpty'
 
 /* Precio corto sin decimales: ARS 189.000 */
 const ars = (n: number): string => n.toLocaleString('es-AR', { maximumFractionDigits: 0 })

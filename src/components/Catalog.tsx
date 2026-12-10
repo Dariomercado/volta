@@ -1,9 +1,9 @@
 import { useState, type CSSProperties } from 'react'
 import { PRODUCTS, SIZES, type Product } from '../config/products'
 import { money, waLink, igProfile } from '../config/site'
-import SplitText from './SplitText.jsx'
+import SplitText from './SplitText'
 import { useCart } from '../store/cart'
-import { WhatsAppIcon, InstagramIcon } from './Icons.jsx'
+import { WhatsAppIcon, InstagramIcon } from './Icons'
 import useStock from '../hooks/useStock'
 
 /* Props de la tarjeta del catálogo */
