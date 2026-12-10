@@ -6,11 +6,16 @@ import useReveal from '../hooks/useReveal'
 import { WhatsAppIcon, InstagramIcon } from './Icons.jsx'
 import useStock from '../hooks/useStock'
 
-export default function ProductPage({ id }) {
+/* Props de la página de producto: el id sale de la ruta */
+interface ProductPageProps {
+  id: string
+}
+
+export default function ProductPage({ id }: ProductPageProps) {
   const product = getProduct(id)
   const { addItem, openCart } = useCart()
   const [view, setView] = useState(0)
-  const [size, setSize] = useState(null)
+  const [size, setSize] = useState<number | null>(null)
   const [added, setAdded] = useState(false)
   useReveal(id)
   const { isSoldOut } = useStock()

@@ -1,15 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
+import type { MercadoPagoConstructor } from '../types/mercadopago'
 
 const MP_SDK = 'https://sdk.mercadopago.com/js/v2'
 const PUBLIC_KEY = import.meta.env.VITE_MP_PUBLIC_KEY
 const CONTAINER_ID = 'mp-card-brick'
 
+/* Ítem que viaja al backend (él recalcula los precios) */
+export interface PayItem {
+  id: string
+  size: number
+  qty: number
+}
+
+/* Respuesta de POST /api/mp/pay */
+export interface PayResult {
+  state?: string
+  status?: string
+  statusDetail?: string
+  orderId?: string
+  mpOrderId?: string
+  paymentId?: string
+  total?: number
+  duplicate?: boolean
+  error?: string
+}
+
+/* Fases del brick a lo largo del pago */
+type Phase = 'loading' | 'missing' | 'ready' | 'sending' | 'done' | 'error'
+
+/* Props del brick: los callbacks los maneja la página de checkout */
+interface MpBrickProps {
+  amount: number
+  payerEmail: string
+  payerName: string
+  userId: string
+  items: PayItem[]
+  shipping: string
+  onPaid?: (data: PayResult) => void
+  onError?: (message?: string) => void
+}
+
+/* Valores frescos para los callbacks, sin re-ejecutar el efecto de creación */
+interface MpCtx {
+  items: PayItem[]
+  shipping: string
+  payerEmail: string
+  payerName: string
+  onPaid?: (data: PayResult) => void
+  onError?: (message?: string) => void
+}
+
 /* Carga el SDK de Mercado Pago una sola vez */
-let sdkPromise = null
-function loadSdk() {
+let sdkPromise: Promise<MercadoPagoConstructor> | null = null
+function loadSdk(): Promise<MercadoPagoConstructor> {
   if (window.MercadoPago) return Promise.resolve(window.MercadoPago)
   if (sdkPromise) return sdkPromise
-  sdkPromise = new Promise((resolve, reject) => {
+  sdkPromise = new Promise<MercadoPagoConstructor>((resolve, reject) => {
     const el = document.createElement('script')
     el.src = MP_SDK
     el.async = true
@@ -27,12 +73,12 @@ function loadSdk() {
  * - onSubmit resuelve o rechaza: el brick necesita esa promesa para salir del
  *   estado "procesando" y mostrar éxito o error.
  */
-export default function MpBrick({ amount, payerEmail, payerName, userId, items, shipping, onPaid, onError }) {
-  const [phase, setPhase] = useState(PUBLIC_KEY ? 'loading' : 'missing')
+export default function MpBrick({ amount, payerEmail, payerName, userId, items, shipping, onPaid, onError }: MpBrickProps) {
+  const [phase, setPhase] = useState<Phase>(PUBLIC_KEY ? 'loading' : 'missing')
   const [message, setMessage] = useState('')
 
   /* Refs: valores siempre frescos sin re-ejecutar el efecto de creación */
-  const ctx = useRef({})
+  const ctx = useRef<MpCtx>({} as MpCtx)
   ctx.current = { items, shipping, payerEmail, payerName, onPaid, onError }
   const doneRef = useRef(false)
 
@@ -94,7 +140,7 @@ export default function MpBrick({ amount, payerEmail, payerName, userId, items, 
                     },
                   }),
                 })
-                const data = await res.json().catch(() => ({}))
+                const data = await res.json().catch(() => ({})) as PayResult
                 if (!res.ok) {
                   const msg = data.error || 'No pudimos procesar el pago.'
                   if (alive) { setPhase('error'); setMessage(msg) }

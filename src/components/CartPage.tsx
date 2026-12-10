@@ -1,11 +1,17 @@
 import { PRODUCTS } from '../config/products'
-import { useCart } from '../store/cart'
+import { useCart, type CartRow as CartRowItem } from '../store/cart'
 import CartEmpty from './CartEmpty.jsx'
 
-const ars = (n) => n.toLocaleString('es-AR', { maximumFractionDigits: 0 })
+/* Precio corto sin decimales: ARS 189.000 */
+const ars = (n: number): string => n.toLocaleString('es-AR', { maximumFractionDigits: 0 })
 const FREE_SHIPPING_AT = 250000
 
-function CartRow({ row }) {
+/* Props de la fila del carrito */
+interface CartRowProps {
+  row: CartRowItem
+}
+
+function CartRow({ row }: CartRowProps) {
   const { incOne, decOne, removeItem } = useCart()
   return (
     <li className="cart-row">

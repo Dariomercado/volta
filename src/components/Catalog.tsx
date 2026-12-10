@@ -1,13 +1,22 @@
-import { useState } from 'react'
-import { PRODUCTS, SIZES } from '../config/products'
+import { useState, type CSSProperties } from 'react'
+import { PRODUCTS, SIZES, type Product } from '../config/products'
 import { money, waLink, igProfile } from '../config/site'
 import SplitText from './SplitText.jsx'
 import { useCart } from '../store/cart'
 import { WhatsAppIcon, InstagramIcon } from './Icons.jsx'
 import useStock from '../hooks/useStock'
 
-function CatalogCard({ product, idx, kicker }) {
-  const [selected, setSelected] = useState(null)
+/* Props de la tarjeta del catálogo */
+interface CatalogCardProps {
+  product: Product
+  /* Posición en la grilla: alimenta el stagger del reveal vía --i */
+  idx: number
+  /* Kicker de la sección: la tarjeta no lo usa, se mantiene la prop */
+  kicker?: string
+}
+
+function CatalogCard({ product, idx, kicker }: CatalogCardProps) {
+  const [selected, setSelected] = useState<number | null>(null)
   const { addItem, openCart } = useCart()
   const { isSoldOut } = useStock()
   const firstAvailable = SIZES.find((s) => !isSoldOut(product.id, s))
@@ -21,7 +30,8 @@ function CatalogCard({ product, idx, kicker }) {
   }
 
   return (
-    <article className="catalog-card reveal" style={{ '--i': idx }}>
+    /* El índice viaja como custom property para el reveal: React no lo declara en CSSProperties */
+    <article className="catalog-card reveal" style={{ '--i': idx } as CSSProperties}>
       <a className="catalog-media" href={href} aria-label={`Ver ${product.name} ${product.colorway}`}>
         <img className="catalog-img-a" src={product.images.main} alt={`${product.name} ${product.colorway}, par de frente`} loading="lazy" decoding="async" />
         <img className="catalog-img-b" src={product.images.hover} alt="" aria-hidden="true" loading="lazy" decoding="async" />

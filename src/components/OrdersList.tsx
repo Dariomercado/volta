@@ -3,8 +3,35 @@ import { useAuth } from '../store/auth'
 import { getSupabase, hasSupabase } from '../lib/supabase'
 import { money } from '../config/site'
 
+/* Fila de la tabla `orders` en Supabase (llega de red: select *) */
+interface OrderRow {
+  id: string
+  estado: string
+  subtotal: number
+  envio: number
+  total: number
+  mp_preference_id: string | null
+  mp_payment_id: string | null
+  created_at: string
+  updated_at?: string
+}
+
+/* Fila de la tabla `order_items` */
+interface OrderItem {
+  order_id: string
+  product_id: string
+  size: number
+  qty: number
+  unit_price: number
+}
+
+/* Pedido con su detalle ya resuelto del lado del cliente */
+interface Order extends OrderRow {
+  items: OrderItem[]
+}
+
 /* Traduce el estado interno a una etiqueta legible + color */
-const ESTADO = {
+const ESTADO: Record<string, { label: string; tone: string }> = {
   pendiente: { label: 'Pendiente de pago', tone: 'warn' },
   pagado: { label: 'Pagado', tone: 'ok' },
   enviado: { label: 'Enviado', tone: 'info' },
@@ -12,12 +39,12 @@ const ESTADO = {
   cancelado: { label: 'Cancelado', tone: 'bad' },
 }
 
-const fmtFecha = (iso) =>
+const fmtFecha = (iso: string): string =>
   new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export default function OrdersList() {
   const { user } = useAuth()
-  const [orders, setOrders] = useState(null) // null = cargando
+  const [orders, setOrders] = useState<Order[] | null>(null) // null = cargando
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -28,10 +55,12 @@ export default function OrdersList() {
       const supabase = await getSupabase()
       if (!supabase) return
 
-      const { data: orders, error: errOrders } = await supabase
+      const { data: rows, error: errOrders } = await supabase
         .from('orders')
         .select('*')
         .order('created_at', { ascending: false })
+
+      const orders = rows as OrderRow[]
 
       if (!alive) return
       if (errOrders) {
@@ -54,7 +83,7 @@ export default function OrdersList() {
       setOrders(
         orders.map((o) => ({
           ...o,
-          items: (items || []).filter((it) => it.order_id === o.id),
+          items: ((items || []) as OrderItem[]).filter((it) => it.order_id === o.id),
         })),
       )
     })()

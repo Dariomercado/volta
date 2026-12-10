@@ -1,10 +1,17 @@
 import { useEffect } from 'react'
-import { useCart } from '../store/cart'
+import { useCart, type CartRow as CartRowItem } from '../store/cart'
 import CartEmpty from './CartEmpty.jsx'
 
-const ars = (n) => n.toLocaleString('es-AR', { maximumFractionDigits: 0 })
+/* Precio corto sin decimales: ARS 189.000 */
+const ars = (n: number): string => n.toLocaleString('es-AR', { maximumFractionDigits: 0 })
 
-function CartRow({ row, compact }) {
+/* Props de la fila del carrito (compact = variante del drawer, sin precio unitario) */
+interface CartRowProps {
+  row: CartRowItem
+  compact?: boolean
+}
+
+function CartRow({ row, compact }: CartRowProps) {
   const { incOne, decOne, removeItem } = useCart()
   return (
     <li className="cart-row">
@@ -29,7 +36,8 @@ export default function CartDrawer() {
 
   useEffect(() => {
     if (!isOpen) return
-    const onKey = (e) => { if (e.key === 'Escape') closeCart() }
+    /* Escape cierra el drawer (evento nativo de window) */
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeCart() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, closeCart])

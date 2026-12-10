@@ -1,10 +1,29 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ChangeEvent } from 'react'
 import { useAuth } from '../store/auth'
 import { useCart } from '../store/cart'
 import { money } from '../config/site'
-import MpBrick from './MpBrick.jsx'
+import MpBrick, { type PayResult } from './MpBrick'
 
-const SHIPPING = [
+/* Opción de envío del checkout */
+interface ShippingOption {
+  id: string
+  label: string
+  note: string
+  cost: number
+}
+
+/* Estado del formulario de datos y envío */
+interface CheckoutForm {
+  nombre: string
+  email: string
+  telefono: string
+  direccion: string
+  cp: string
+  ciudad: string
+  provincia: string
+}
+
+const SHIPPING: ShippingOption[] = [
   { id: 'domicilio', label: 'Envío a domicilio', note: '3 a 5 días hábiles', cost: 8900 },
   { id: 'retiro', label: 'Retiro en Palermo', note: 'Listo en 24h', cost: 0 },
 ]
@@ -15,11 +34,11 @@ export default function CheckoutPage() {
   const { user } = useAuth()
   const { rows, subtotal, count, clear } = useCart()
   const [step, setStep] = useState(0)
-  const [shipping, setShipping] = useState('domicilio')
+  const [shipping, setShipping] = useState<string>('domicilio')
   const [paid, setPaid] = useState(false)
-  const [payResult, setPayResult] = useState(null)
+  const [payResult, setPayResult] = useState<PayResult | null>(null)
   const [payError, setPayError] = useState('')
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<CheckoutForm>({
     nombre: user?.user_metadata?.nombre || user?.name || '',
     email: user?.email || '',
     telefono: '',
@@ -29,7 +48,9 @@ export default function CheckoutPage() {
     provincia: '',
   })
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  /* Setter genérico por campo del formulario */
+  const set = (k: keyof CheckoutForm) => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }))
 
   /* Lo único que viaja al backend sobre el pedido (los precios los recalcula él) */
   const payItems = rows.map((r) => ({ id: r.product.id, size: r.size, qty: r.qty }))
