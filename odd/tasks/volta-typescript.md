@@ -1,0 +1,41 @@
+# VOLTA — Migración a TypeScript
+
+Refactor incremental de JS → TS sobre la v1 funcional (tag `v1-funcional`).
+Regla de oro: el sitio se ve y behave idéntico; ningún cambio de diseño o de
+lógica. Si un archivo no compila, se arregla en el momento o se revierte al
+tag — nunca se "suaviza" el comportamiento para que compile.
+
+## Specs
+
+S1. Incremental: nunca big-bang. Cada lote termina con `npm run build` y
+    `npm run typecheck` en verde, y se commitea.
+S2. Primer paso: tooling (tsconfig con `allowJs: true` + `strict: false`,
+    `vite-env.d.ts` con las variables de entorno, script `typecheck`).
+S3. El backend (`api/`, `server/`) también migra, con su propio contexto de
+    tipos de Node (`@types/node`). Handlers de Vercel con tipos de req/res.
+S4. `react-bits/Carousel` se reemplaza por su variante TS oficial
+    (`Carousel-TS-CSS.json` del registry), no se tipea a mano.
+S5. Al final de todo: `strict: true` y `checkJs` fuera. El bundle producido
+    no cambia de tamaño de forma perceptible.
+S6. Fuera de alcance: cambios de comportamiento, renombres de variables de
+    entorno, cambios de diseño.
+
+## Tasks
+
+TS1 [S2] Tooling: devDeps (typescript, @types/react, @types/react-dom,
+    @types/node), tsconfig.json, src/vite-env.d.ts, script typecheck.
+TS2 [S1] Lote 1 — hojas: config (site, products), lib (supabase), hooks
+    (useLenis, useReveal, useSmoothAnchors, useStock), store (cart, auth)
+    → .ts/.tsx + actualizar imports en quien los use.
+TS3 [S1] Lote 2 — componentes: 21 archivos src/components (incluye
+    reemplazo del Carousel por la variante TS del registry).
+TS4 [S3] Lote 3 — backend: api/_lib/*, api/mp/*, server/dev-api.mjs → TS
+    con @types/node y tipos de req/res de Vercel.
+TS5 [S5] Endgame: strict true + limpiar los `any` que queden.
+
+## Log
+
+L1. (Pedido) "bueno ahora vamos a pasar a migrar esto a typescript, vamos a
+    guardar esta version por las dudas y si algo sale mal podemos volver a
+    esta version que ya funciona" — punto de restauración: tag `v1-funcional`
+    / branch `v1-javascript` (ff7ae8a), pusheados a GitHub.
