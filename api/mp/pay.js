@@ -331,7 +331,9 @@ export default async function handler(req, res) {
       const confirmation = await confirmPaidOrder(admin, {
         orderId: order.id,
         paymentId,
-        payerEmail: data.payer.email,
+        // Email del checkout (el de la respuesta de MP puede ser el del
+        // comprador de prueba en entorno test)
+        payerEmail: data.payer?.email || body.payer?.email,
       })
       if (confirmation.ok) {
         return res.status(200).json({

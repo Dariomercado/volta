@@ -6,6 +6,7 @@
  * idempotente: si el pedido ya estaba "pagado", no descuenta stock ni reenvía
  * el mail. Responde 200 a las notificaciones que no nos interesan.
  */
+import crypto from 'node:crypto'
 import { getAdmin } from '../_lib/supabase-admin.js'
 import {
   cancelOrder,
@@ -75,6 +76,37 @@ function fetchPayment(paymentId) {
   return mpGet(`${MP_PAYMENTS_URL}/${encodeURIComponent(paymentId)}`, 'el pago')
 }
 
+/*
+ * Valida la firma x-signature de Mercado Pago cuando MP_WEBHOOK_SECRET está
+ * configurado (producción). Sin el secreto, se omite (modo prueba local).
+ * Manifiesto según docs de MP: "id:{data.id};request-id:{x-request-id};ts:{t};"
+ * y, si el body es legible, se agrega "{body};"
+ */
+function validarFirma(req, dataId) {
+  const secret = process.env.MP_WEBHOOK_SECRET
+  if (!secret) return true
+
+  const header = String(req.headers['x-signature'] ?? '')
+  if (!header) return false
+
+  const parts = {}
+  header.split(',').forEach((kv) => {
+    const [k, v] = kv.split('=')
+    if (k && v) parts[k.trim()] = v.trim()
+  })
+  if (!parts.ts || !parts.v1) return false
+
+  const requestId = String(req.headers['x-request-id'] ?? '')
+  let manifest = `id:${dataId};request-id:${requestId};ts:${parts.ts};`
+  if (typeof req.body === 'string' && req.body) manifest += `${req.body};`
+  if (req.rawBody) manifest += `${req.rawBody};`
+
+  const hmac = crypto.createHmac('sha256', secret).update(manifest).digest('hex')
+  const a = Buffer.from(hmac)
+  const b = Buffer.from(parts.v1)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
 export default async function handler(req, res) {
   const json = (status, payload) => res.status(status).json(payload)
 
@@ -95,6 +127,15 @@ export default async function handler(req, res) {
   if (!admin) return json(503, { error: 'El webhook no está configurado: falta la conexión con Supabase.' })
 
   const body = parseBody(req)
+
+  /* data.id del evento (body o query, según cómo llegue la notificación) */
+  const notifId = String(
+    body?.data?.id ?? body?.resource_id ?? new URL(req.url || '/', 'http://x').searchParams.get('data.id') ?? '',
+  )
+  if (!validarFirma(req, notifId)) {
+    console.error('[webhook] Firma x-signature inválida: descarto la notificación.')
+    return json(401, { error: 'Firma inválida.' })
+  }
   if (body === null) return json(400, { error: 'La notificación no es JSON válido.' })
 
   const query = req.query || {}
