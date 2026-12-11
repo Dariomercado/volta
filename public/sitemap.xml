@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://volta-chi-iliard.vercel.app/</loc><priority>1.0</priority></url>
+  <url><loc>https://volta-chi-iliard.vercel.app/#/producto/dunk-aqua</loc><priority>0.9</priority></url>
+  <url><loc>https://volta-chi-iliard.vercel.app/#/producto/dunk-onyx</loc><priority>0.9</priority></url>
+  <url><loc>https://volta-chi-iliard.vercel.app/#/producto/court-sand</loc><priority>0.9</priority></url>
+  <url><loc>https://volta-chi-iliard.vercel.app/#/carrito</loc><priority>0.4</priority></url>
+</urlset>

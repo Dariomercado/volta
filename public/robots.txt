@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://volta-chi-iliard.vercel.app/sitemap.xml
