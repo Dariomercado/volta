@@ -52,6 +52,7 @@ export const PRODUCTS: Product[] = [
       hover: '/img/catalog-2.jpg',
       views: [1, 2, 3, 4, 5],
     },
+    igPost: 'https://www.instagram.com/p/Dgy3sUvDZVf/',
   },
   {
     id: 'dunk-onyx',
@@ -75,6 +76,7 @@ export const PRODUCTS: Product[] = [
       hover: '/img/catalog-7.jpg',
       views: [6, 7, 8, 9, 10],
     },
+    igPost: 'https://www.instagram.com/p/Dgy4M8ojXh_/',
   },
   {
     id: 'court-sand',
@@ -98,6 +100,7 @@ export const PRODUCTS: Product[] = [
       hover: '/img/catalog-12.jpg',
       views: [11, 12, 13, 14, 15],
     },
+    igPost: 'https://www.instagram.com/p/Dgy4khWjVQ5/',
   },
 ]
 
