@@ -30,6 +30,8 @@ export default function Manifesto() {
           src="/img/manifesto-shoe.png"
           alt=""
           aria-hidden="true"
+          width="480"
+          height="217"
         />
       </div>
     </section>

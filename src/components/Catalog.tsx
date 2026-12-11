@@ -32,7 +32,7 @@ function CatalogCard({ product, idx, kicker }: CatalogCardProps) {
   return (
     /* El índice viaja como custom property para el reveal: React no lo declara en CSSProperties */
     <article className="catalog-card reveal" style={{ '--i': idx } as CSSProperties}>
-      <a className="catalog-media" href={href} aria-label={`Ver ${product.name} ${product.colorway}`}>
+      <a className="catalog-media" href={href} aria-label={`Ver ${product.name} ${product.colorway}${product.tag ? ` — ${product.tag}` : ''}`}>
         <img className="catalog-img-a" src={product.images.main} alt="" aria-hidden="true" width="500" height="360" loading="lazy" decoding="async" />
         <img className="catalog-img-b" src={product.images.hover} alt="" aria-hidden="true" width="500" height="360" loading="lazy" decoding="async" />
         {product.tag && <span className="catalog-tag">{product.tag}</span>}

@@ -63,7 +63,7 @@ export default function Showcase() {
             '--my': `${50 - tilt.x * 4}%`,
           } as CSSProperties}
         >
-          <img src={HERO_IMG} alt="" aria-hidden="true" draggable="false" />
+          <img src={HERO_IMG} alt="" aria-hidden="true" draggable="false" width="480" height="200" />
           <span className="tilt-glare" />
           <span className="tilt-shadow" />
         </div>

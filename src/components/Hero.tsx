@@ -26,6 +26,8 @@ export default function Hero() {
         className="hero-shot"
         src="/img/hero-sneaker.png"
         alt="Low-top sneaker in teal and gold with iridescent swoosh"
+        width="480"
+        height="200"
       />
     </section>
   )

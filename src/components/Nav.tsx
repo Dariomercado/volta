@@ -44,7 +44,7 @@ export default function Nav() {
   return (
     <header className="nav">
       <a href="/" className="nav-logo-link" aria-label="VOLTA home">
-        <img src="/img/logo-mark.png" alt="VOLTA Shoes" className="nav-logo-img" />
+        <img src="/img/logo-mark.png" alt="VOLTA Shoes" className="nav-logo-img" width="1330" height="660" />
       </a>
       <nav className="nav-links">
         <a href="#manifesto" className={active === '#manifesto' ? 'is-active' : ''}>Manifiesto</a>

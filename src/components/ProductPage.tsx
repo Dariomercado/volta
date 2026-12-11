@@ -57,7 +57,7 @@ export default function ProductPage({ id }: ProductPageProps) {
           {/* Galería completa: imagen grande + tira de vistas */}
           <div className="product-gallery">
             <div className="product-stage">
-              <img src={src} alt={`${product.name} ${product.colorway} — ${viewsLabels[view]}`} />
+              <img src={src} alt={`${product.name} ${product.colorway} — ${viewsLabels[view]}`} width="500" height="360" />
             </div>
             <ul className="product-thumbs">
               {views.map((v, i) => (
@@ -69,7 +69,7 @@ export default function ProductPage({ id }: ProductPageProps) {
                     aria-label={viewsLabels[i]}
                     aria-pressed={i === view}
                   >
-                    <img src={`/img/catalog-${v}.jpg`} alt="" aria-hidden="true" loading="lazy" />
+                    <img src={`/img/catalog-${v}.jpg`} alt="" aria-hidden="true" width="500" height="360" loading="lazy" />
                   </button>
                 </li>
               ))}
@@ -151,7 +151,7 @@ export default function ProductPage({ id }: ProductPageProps) {
           <div className="product-related-grid">
             {PRODUCTS.filter((p) => p.id !== product.id).map((p) => (
               <a className="product-related-card" key={p.id} href={`#/producto/${p.id}`}>
-                <img src={p.images.main} alt="" aria-hidden="true" loading="lazy" />
+                <img src={p.images.main} alt="" aria-hidden="true" width="500" height="360" loading="lazy" />
                 <span className="product-related-name">{p.name}</span>
                 <span className="product-related-meta">{p.colorway} · {money(p.price)}</span>
               </a>

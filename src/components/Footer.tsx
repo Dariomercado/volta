@@ -38,7 +38,7 @@ export default function Footer() {
       <div className="container footer-inner">
         <div className="footer-brand">
           <a href="#hero" className="footer-logo-link" aria-label="VOLTA home">
-            <img src="/img/logo-mark.png" alt="VOLTA Shoes" className="footer-logo" />
+            <img src="/img/logo-mark.png" alt="VOLTA Shoes" className="footer-logo" width="1330" height="660" />
           </a>
           <p className="footer-tagline">
             Tres siluetas clásicas y un carrito que funciona. Tienda
