@@ -24,10 +24,10 @@ export default function Hero() {
       </div>
       <img
         className="hero-shot"
-        src="/img/hero-sneaker.png"
+        src="/img/hero-sneaker.webp"
         alt="Low-top sneaker in teal and gold with iridescent swoosh"
-        width="480"
-        height="200"
+        width="1240"
+        height="517"
       />
     </section>
   )

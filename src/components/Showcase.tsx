@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import SplitText from './SplitText'
 
-const HERO_IMG = '/img/hero-sneaker.png'
+const HERO_IMG = '/img/hero-sneaker.webp'
 
 /* Inclinación de la tarjeta en grados: x = eje vertical, y = eje horizontal */
 interface Tilt {
@@ -63,7 +63,7 @@ export default function Showcase() {
             '--my': `${50 - tilt.x * 4}%`,
           } as CSSProperties}
         >
-          <img src={HERO_IMG} alt="" aria-hidden="true" draggable="false" width="480" height="200" />
+          <img src={HERO_IMG} alt="" aria-hidden="true" draggable="false" width="1240" height="517" />
           <span className="tilt-glare" />
           <span className="tilt-shadow" />
         </div>
