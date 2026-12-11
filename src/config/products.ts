@@ -25,6 +25,8 @@ export interface Product {
   benefits: string[]
   soldOut: number[]
   images: ProductImages
+  /* Post de Instagram propio del producto; null = caer al perfil */
+  igPost?: string | null
 }
 
 export const PRODUCTS: Product[] = [

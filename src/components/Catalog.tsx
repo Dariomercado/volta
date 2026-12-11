@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { PRODUCTS, SIZES, type Product } from '../config/products'
-import { money, waLink, igProfile } from '../config/site'
+import { money, waLink, igLink, igProfile } from '../config/site'
 import SplitText from './SplitText'
 import { useCart } from '../store/cart'
 import { WhatsAppIcon, InstagramIcon } from './Icons'
@@ -89,7 +89,7 @@ function CatalogCard({ product, idx, kicker }: CatalogCardProps) {
 
         <a
           className="catalog-icon-btn is-ig"
-          href={igProfile()}
+          href={igLink(product.igPost)}
           target="_blank"
           rel="noreferrer"
           aria-label={`Ver ${product.name} en Instagram`}

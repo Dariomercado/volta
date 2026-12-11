@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getProduct, PRODUCTS, SIZES } from '../config/products'
-import { money, waLink, igProfile } from '../config/site'
+import { money, waLink, igLink, igProfile } from '../config/site'
 import { useCart } from '../store/cart'
 import useReveal from '../hooks/useReveal'
 import { WhatsAppIcon, InstagramIcon } from './Icons'
@@ -121,7 +121,7 @@ export default function ProductPage({ id }: ProductPageProps) {
               </a>
               <a
                 className="product-contact-btn is-ig"
-                href={igProfile()}
+                href={igLink(product.igPost)}
                 target="_blank"
                 rel="noreferrer"
               >
