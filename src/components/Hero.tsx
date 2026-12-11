@@ -28,6 +28,8 @@ export default function Hero() {
         alt="Low-top sneaker in teal and gold with iridescent swoosh"
         width="1240"
         height="517"
+        fetchPriority="high"
+        decoding="async"
       />
     </section>
   )
