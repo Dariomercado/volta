@@ -3,16 +3,33 @@
  * Variables server-only: BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME.
  * El mail es best-effort: si Brevo no está configurado, el pago no se cae.
  */
-import { CATALOG, formatMoney, formatSize } from './catalog.js'
+import { CATALOG, formatMoney, formatSize } from './catalog.ts'
+import type { OrderItemRow, OrderRow } from './types.ts'
 
 const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email'
 
-export function isBrevoConfigured() {
+/* Resultado del envío: nunca lanza. */
+export interface MailResult {
+  ok: boolean
+  skipped?: boolean
+  status?: number
+  error?: string
+}
+
+export function isBrevoConfigured(): boolean {
   return Boolean(process.env.BREVO_API_KEY && process.env.BREVO_SENDER_EMAIL)
 }
 
 /* Envía un mail HTML. Nunca lanza: devuelve { ok, skipped?, error? }. */
-export async function sendMail({ to, subject, html }) {
+export async function sendMail({
+  to,
+  subject,
+  html,
+}: {
+  to?: string
+  subject: string
+  html: string
+}): Promise<MailResult> {
   const apiKey = process.env.BREVO_API_KEY
   const senderEmail = process.env.BREVO_SENDER_EMAIL
 
@@ -56,7 +73,13 @@ export async function sendMail({ to, subject, html }) {
 }
 
 /* HTML del mail de compra confirmada (items de public.order_items). */
-export function orderConfirmationHtml({ order, items }) {
+export function orderConfirmationHtml({
+  order,
+  items,
+}: {
+  order: OrderRow
+  items: OrderItemRow[]
+}): string {
   const rows = (items || [])
     .map((item) => {
       const product = CATALOG[item.product_id]
@@ -93,7 +116,15 @@ export function orderConfirmationHtml({ order, items }) {
 </html>`
 }
 
-export async function sendOrderConfirmation({ to, order, items }) {
+export async function sendOrderConfirmation({
+  to,
+  order,
+  items,
+}: {
+  to?: string
+  order: OrderRow
+  items: OrderItemRow[]
+}): Promise<MailResult> {
   return sendMail({
     to,
     subject: `Tu pedido VOLTA #${String(order.id).slice(0, 8)} está confirmado`,

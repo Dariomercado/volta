@@ -1,12 +1,22 @@
 /*
- * Operaciones de pedido compartidas por api/mp/pay.js y api/mp/webhook.js:
+ * Operaciones de pedido compartidas por api/mp/pay.ts y api/mp/webhook.ts:
  * - mapeo de estados de Mercado Pago (Orders API y Payments API) al estado interno.
  * - descuento de stock con update condicionado (qty >= cantidad) y verificación.
  * - transición idempotente a "pagado" (solo desde "pendiente").
  * - cancelación y mail de confirmación.
  */
-import { sendOrderConfirmation } from './brevo.js'
-import { CATALOG, formatSize } from './catalog.js'
+import { sendOrderConfirmation } from './brevo.ts'
+import { CATALOG, formatSize } from './catalog.ts'
+import type { AdminClient } from './supabase-admin.ts'
+import type {
+  CartRow,
+  ConfirmPaidOrderResult,
+  MpOrderResponse,
+  MpPayment,
+  OrderItemRow,
+  OrderRow,
+  OrderState,
+} from './types.ts'
 
 const STOCK_RETRIES = 4
 
@@ -15,12 +25,12 @@ const STOCK_RETRIES = 4
  * "processed" donde la API de Payments (/v1/payments) usaba "approved";
  * "rejected", "pending" e "in_process" se comparten.
  */
-const PAYMENT_APPROVED = new Set(['approved', 'processed'])
-const PAYMENT_REJECTED = new Set(['rejected', 'failed', 'cancelled', 'canceled'])
-const ORDER_FAILED = new Set(['failed', 'canceled'])
+const PAYMENT_APPROVED = new Set<string>(['approved', 'processed'])
+const PAYMENT_REJECTED = new Set<string>(['rejected', 'failed', 'cancelled', 'canceled'])
+const ORDER_FAILED = new Set<string>(['failed', 'canceled'])
 
 export class StockError extends Error {
-  constructor(message) {
+  constructor(message: string) {
     super(message)
     this.name = 'StockError'
   }
@@ -36,7 +46,10 @@ export class StockError extends Error {
  * Acepta una orden de la Orders API ({ orderStatus, paymentStatus }) o un pago
  * suelto de la API de Payments ({ paymentStatus }).
  */
-export function classifyMpPayment({ orderStatus, paymentStatus } = {}) {
+export function classifyMpPayment({
+  orderStatus,
+  paymentStatus,
+}: { orderStatus?: string; paymentStatus?: string } = {}): OrderState {
   const order = String(orderStatus ?? '').toLowerCase()
   const payment = String(paymentStatus ?? '').toLowerCase()
   if (PAYMENT_APPROVED.has(payment) && (!order || order === 'processed')) return 'approved'
@@ -45,17 +58,17 @@ export function classifyMpPayment({ orderStatus, paymentStatus } = {}) {
 }
 
 /* Primer pago de una orden de la Orders API (transactions.payments[0]). */
-export function firstMpPayment(mpOrder) {
+export function firstMpPayment(mpOrder: MpOrderResponse | null | undefined): MpPayment | null {
   const payments = mpOrder?.transactions?.payments
   return Array.isArray(payments) && payments.length > 0 ? payments[0] : null
 }
 
-const label = (row) => {
+const label = (row: CartRow): string => {
   const name = CATALOG[row.productId]?.name || row.productId
   return `${name} talle ${formatSize(row.size)}`
 }
 
-async function readStock(admin, row) {
+async function readStock(admin: AdminClient, row: CartRow): Promise<{ qty: number } | null> {
   const { data, error } = await admin
     .from('stock')
     .select('qty')
@@ -63,11 +76,11 @@ async function readStock(admin, row) {
     .eq('size', row.size)
     .maybeSingle()
   if (error) throw new Error(`No pudimos leer el stock: ${error.message}`)
-  return data
+  return data as { qty: number } | null
 }
 
 /* Verifica stock antes de cobrar (lectura, sin descontar). */
-export async function ensureStockAvailable(admin, rows) {
+export async function ensureStockAvailable(admin: AdminClient, rows: CartRow[]): Promise<void> {
   for (const row of rows) {
     const current = await readStock(admin, row)
     if (!current) throw new StockError(`No hay stock cargado para ${label(row)}.`)
@@ -83,7 +96,7 @@ export async function ensureStockAvailable(admin, rows) {
  * Descuenta una fila con compare-and-swap: actualiza solo si la cantidad sigue
  * siendo la leída y es >= a la pedida. Si otra compra cambió el stock, reintenta.
  */
-async function decrementRow(admin, row) {
+async function decrementRow(admin: AdminClient, row: CartRow): Promise<void> {
   for (let attempt = 0; attempt < STOCK_RETRIES; attempt += 1) {
     const current = await readStock(admin, row)
     if (!current) throw new StockError(`No hay stock cargado para ${label(row)}.`)
@@ -111,7 +124,7 @@ async function decrementRow(admin, row) {
 }
 
 /* Revierte filas ya descontadas si una compra falla a mitad de camino. */
-export async function restoreStock(admin, rows) {
+export async function restoreStock(admin: AdminClient, rows: CartRow[]): Promise<void> {
   for (const row of rows) {
     for (let attempt = 0; attempt < STOCK_RETRIES; attempt += 1) {
       const current = await readStock(admin, row)
@@ -133,8 +146,8 @@ export async function restoreStock(admin, rows) {
 }
 
 /* Descuenta todas las filas; si una falla, restaura las anteriores y propaga. */
-export async function decrementStock(admin, rows) {
-  const applied = []
+export async function decrementStock(admin: AdminClient, rows: CartRow[]): Promise<void> {
+  const applied: CartRow[] = []
   try {
     for (const row of rows) {
       await decrementRow(admin, row)
@@ -147,8 +160,12 @@ export async function decrementStock(admin, rows) {
 }
 
 /* Pasa el pedido a "pagado" solo si sigue pendiente (gate de idempotencia). */
-export async function markOrderPaid(admin, orderId, paymentId) {
-  const patch = { estado: 'pagado', updated_at: new Date().toISOString() }
+export async function markOrderPaid(
+  admin: AdminClient,
+  orderId: string,
+  paymentId?: string | null,
+): Promise<boolean> {
+  const patch: Record<string, unknown> = { estado: 'pagado', updated_at: new Date().toISOString() }
   if (paymentId) patch.mp_payment_id = String(paymentId)
   const { data, error } = await admin
     .from('orders')
@@ -160,8 +177,12 @@ export async function markOrderPaid(admin, orderId, paymentId) {
   return Array.isArray(data) && data.length === 1
 }
 
-export async function cancelOrder(admin, orderId, paymentId) {
-  const patch = { estado: 'cancelado', updated_at: new Date().toISOString() }
+export async function cancelOrder(
+  admin: AdminClient,
+  orderId: string,
+  paymentId?: string | null,
+): Promise<boolean> {
+  const patch: Record<string, unknown> = { estado: 'cancelado', updated_at: new Date().toISOString() }
   if (paymentId) patch.mp_payment_id = paymentId
   const { data, error } = await admin
     .from('orders')
@@ -174,8 +195,12 @@ export async function cancelOrder(admin, orderId, paymentId) {
 }
 
 /* Cancela un pedido que ya estaba "pagado" (pago aprobado pero sin stock). */
-async function cancelPaidOrder(admin, orderId, paymentId) {
-  const patch = { estado: 'cancelado', updated_at: new Date().toISOString() }
+async function cancelPaidOrder(
+  admin: AdminClient,
+  orderId: string,
+  paymentId?: string | null,
+): Promise<void> {
+  const patch: Record<string, unknown> = { estado: 'cancelado', updated_at: new Date().toISOString() }
   if (paymentId) patch.mp_payment_id = paymentId
   const { error } = await admin
     .from('orders')
@@ -190,8 +215,12 @@ async function cancelPaidOrder(admin, orderId, paymentId) {
  * (ORD..., en mp_preference_id) y el del pago (PAY..., en mp_payment_id).
  * Una sola implementación para que pay y webhook no diverjan.
  */
-export async function setMpReferences(admin, orderId, { preferenceId, paymentId } = {}) {
-  const patch = { updated_at: new Date().toISOString() }
+export async function setMpReferences(
+  admin: AdminClient,
+  orderId: string,
+  { preferenceId, paymentId }: { preferenceId?: string | null; paymentId?: string | null } = {},
+): Promise<boolean> {
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
   if (preferenceId) patch.mp_preference_id = String(preferenceId)
   if (paymentId) patch.mp_payment_id = String(paymentId)
   if (!patch.mp_preference_id && !patch.mp_payment_id) return false
@@ -201,14 +230,14 @@ export async function setMpReferences(admin, orderId, { preferenceId, paymentId 
   return true
 }
 
-async function fetchOrder(admin, orderId) {
+async function fetchOrder(admin: AdminClient, orderId: string): Promise<OrderRow | null> {
   const { data, error } = await admin.from('orders').select('*').eq('id', orderId).maybeSingle()
   if (error) throw new Error(`No pudimos leer el pedido: ${error.message}`)
-  return data
+  return data as OrderRow | null
 }
 
 /* Vuelve un pedido a "pendiente" si falló algo después de marcarlo "pagado". */
-async function reopenOrder(admin, orderId) {
+async function reopenOrder(admin: AdminClient, orderId: string): Promise<void> {
   const { error } = await admin
     .from('orders')
     .update({ estado: 'pendiente', updated_at: new Date().toISOString() })
@@ -217,13 +246,16 @@ async function reopenOrder(admin, orderId) {
   if (error) throw new Error(`No pudimos reabrir el pedido: ${error.message}`)
 }
 
-export async function fetchOrderItems(admin, orderId) {
+export async function fetchOrderItems(
+  admin: AdminClient,
+  orderId: string,
+): Promise<OrderItemRow[]> {
   const { data, error } = await admin
     .from('order_items')
     .select('*')
     .eq('order_id', orderId)
   if (error) throw new Error(`No pudimos leer los items del pedido: ${error.message}`)
-  return data || []
+  return (data as OrderItemRow[] | null) || []
 }
 
 /*
@@ -232,7 +264,14 @@ export async function fetchOrderItems(admin, orderId) {
  * 2. descuenta stock y, si no alcanza, pasa el pedido a "cancelado";
  * 3. manda el mail de confirmación (best-effort).
  */
-export async function confirmPaidOrder(admin, { orderId, paymentId, payerEmail }) {
+export async function confirmPaidOrder(
+  admin: AdminClient,
+  {
+    orderId,
+    paymentId,
+    payerEmail,
+  }: { orderId: string; paymentId?: string | null; payerEmail?: string },
+): Promise<ConfirmPaidOrderResult> {
   const order = await fetchOrder(admin, orderId)
   if (!order) return { ok: false, error: 'El pedido no existe.' }
   if (order.estado === 'pagado') return { ok: true, duplicate: true, order }
@@ -247,10 +286,10 @@ export async function confirmPaidOrder(admin, { orderId, paymentId, payerEmail }
     }
   }
 
-  let dbItems
+  let dbItems: OrderItemRow[] = []
   try {
     dbItems = await fetchOrderItems(admin, orderId)
-    const rows = dbItems.map((item) => ({
+    const rows: CartRow[] = dbItems.map((item) => ({
       productId: item.product_id,
       size: Number(item.size),
       qty: item.qty,

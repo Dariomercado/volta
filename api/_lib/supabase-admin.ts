@@ -5,9 +5,17 @@
  */
 import { createClient } from '@supabase/supabase-js'
 
-let cache = null
+/* Cliente Supabase con service role. */
+export type AdminClient = ReturnType<typeof createAdminClient>
 
-export function getAdmin() {
+const createAdminClient = (url: string, key: string) =>
+  createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+
+let cache: { url: string; key: string; client: AdminClient } | null = null
+
+export function getAdmin(): AdminClient | null {
   const url = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return null
@@ -16,9 +24,7 @@ export function getAdmin() {
     cache = {
       url,
       key,
-      client: createClient(url, key, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      }),
+      client: createAdminClient(url, key),
     }
   }
 

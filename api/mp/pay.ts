@@ -6,14 +6,14 @@
  * manda el mail de confirmación.
  */
 import { randomUUID } from 'node:crypto'
-import { getAdmin } from '../_lib/supabase-admin.js'
+import { getAdmin } from '../_lib/supabase-admin.ts'
 import {
   CATALOG,
   assertDeclaredTotals,
   computeTotals,
   isShippingMethod,
   normalizeItems,
-} from '../_lib/catalog.js'
+} from '../_lib/catalog.ts'
 import {
   StockError,
   cancelOrder,
@@ -22,49 +22,91 @@ import {
   ensureStockAvailable,
   firstMpPayment,
   setMpReferences,
-} from '../_lib/orders.js'
+} from '../_lib/orders.ts'
+import type {
+  CartRow,
+  MpOrderResponse,
+  PayerInfo,
+  ShippingMethod,
+  Totals,
+  VercelRequest,
+  VercelResponse,
+} from '../_lib/types.ts'
 
 const MP_ORDERS_URL = 'https://api.mercadopago.com/v1/orders'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /* Tipos de tarjeta que acepta la Orders API. */
-const PAYMENT_METHOD_TYPES = new Set(['credit_card', 'debit_card'])
+const PAYMENT_METHOD_TYPES = new Set<string>(['credit_card', 'debit_card'])
 /* state_id de la Orders API (ej. "AR-C" para CABA). */
 const STATE_ID_RE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/
 
-function missingCredentials() {
-  const missing = []
+/* Body ya validado y normalizado con los precios del catálogo. */
+interface ValidatedOrder {
+  userId: string
+  rows: CartRow[]
+  method: ShippingMethod
+  totals: Totals
+  cardToken: string
+  paymentMethodId: string
+  paymentMethodType: string
+  installments: number
+  stateId: string | undefined
+  payer: PayerInfo
+}
+
+/* Resultado de crear la orden en Mercado Pago. */
+type MpCreateResult =
+  | { order: MpOrderResponse }
+  | { error: string; status: number; unknownOutcome?: boolean }
+
+/* Error devuelto por Mercado Pago al crear la orden. */
+interface MpErrorPayload {
+  message?: string
+  error?: { message?: string }
+  cause?: Array<{ description?: string }>
+}
+
+function missingCredentials(): string[] {
+  const missing: string[] = []
   if (!process.env.MP_ACCESS_TOKEN) missing.push('MP_ACCESS_TOKEN')
   if (!process.env.SUPABASE_URL) missing.push('SUPABASE_URL')
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY')
   return missing
 }
 
-function parseBody(req) {
+function parseBody(req: VercelRequest): Record<string, unknown> | null {
   const raw = req.body
   if (raw == null || raw === '') return {}
-  if (typeof raw === 'object') return raw
+  if (typeof raw === 'object') return raw as Record<string, unknown>
   try {
-    return JSON.parse(raw)
+    return JSON.parse(raw as string) as Record<string, unknown>
   } catch {
     return null
   }
 }
 
-function pick(obj, ...keys) {
+/* Convierte un valor desconocido del body en un objeto plano. */
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
+}
+
+function pick(obj: unknown, ...keys: string[]): unknown {
+  const record = asRecord(obj)
+  if (!record) return undefined
   for (const key of keys) {
-    if (obj?.[key] != null) return obj[key]
+    if (record[key] != null) return record[key]
   }
   return undefined
 }
 
 /* La Orders API espera los importes como string con dos decimales. */
-function toAmount(value) {
+function toAmount(value: number): string {
   return Number(value).toFixed(2)
 }
 
 /* El brick de tarjeta manda el tipo de medio de pago; por defecto, crédito. */
-function normalizePaymentMethodType(rawType, paymentMethodId) {
+function normalizePaymentMethodType(rawType: unknown, paymentMethodId: unknown): string {
   const type = String(rawType ?? '').trim().toLowerCase()
   if (PAYMENT_METHOD_TYPES.has(type)) return type
   // Fallback: derivar del id del medio (debvisa, debmaster, debnaranja...)
@@ -77,7 +119,7 @@ function normalizePaymentMethodType(rawType, paymentMethodId) {
  * config.location.state_id es opcional: sólo lo mandamos si el cliente envía
  * una provincia válida ("AR-C"). Si no, se omite y Mercado Pago usa el default.
  */
-function normalizeStateId(body) {
+function normalizeStateId(body: Record<string, unknown>): string | undefined {
   const location = body?.location && typeof body.location === 'object' ? body.location : {}
   const raw = String(
     pick(location, 'state_id', 'stateId') ?? pick(body, 'stateId', 'state_id') ?? '',
@@ -88,44 +130,45 @@ function normalizeStateId(body) {
 }
 
 /* Valida el body y devuelve los datos normalizados (precios del catálogo). */
-function validateOrder(body) {
+function validateOrder(body: unknown): ValidatedOrder {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new Error('El cuerpo del pedido es inválido.')
   }
 
-  const userId = String(body.userId ?? '').trim()
+  const input = body as Record<string, unknown>
+  const userId = String(input.userId ?? '').trim()
   if (!UUID_RE.test(userId)) {
     throw new Error('Necesitás una sesión válida para pagar.')
   }
 
-  const { rows } = normalizeItems(body.items)
+  const { rows } = normalizeItems(input.items)
 
-  const shipping = body.shipping
+  const shipping = input.shipping
   const method = typeof shipping === 'string' ? shipping : pick(shipping || {}, 'method', 'id')
   if (!isShippingMethod(method)) {
     throw new Error('Elegí un método de envío válido: domicilio o retiro.')
   }
 
   const totals = computeTotals(rows, method)
-  assertDeclaredTotals(body, totals)
+  assertDeclaredTotals(input, totals)
 
-  const cardToken = String(pick(body, 'cardToken', 'card_token') ?? '').trim()
+  const cardToken = String(pick(input, 'cardToken', 'card_token') ?? '').trim()
   if (!cardToken) throw new Error('Falta el token de la tarjeta.')
 
-  const paymentMethodId = String(pick(body, 'paymentMethodId', 'payment_method_id') ?? '').trim()
+  const paymentMethodId = String(pick(input, 'paymentMethodId', 'payment_method_id') ?? '').trim()
   if (!paymentMethodId) throw new Error('Falta el medio de pago de la tarjeta.')
 
   const paymentMethodType = normalizePaymentMethodType(
-    pick(body, 'paymentMethodType', 'payment_method_type'),
+    pick(input, 'paymentMethodType', 'payment_method_type'),
     paymentMethodId,
   )
 
-  const installments = Number(body.installments ?? 1)
+  const installments = Number(input.installments ?? 1)
   if (!Number.isInteger(installments) || installments < 1 || installments > 24) {
     throw new Error('Las cuotas deben ser un número entero entre 1 y 24.')
   }
 
-  const payer = body.payer && typeof body.payer === 'object' ? body.payer : {}
+  const payer = asRecord(input.payer) ?? {}
   const email = String(payer.email ?? '').trim()
   if (!EMAIL_RE.test(email)) throw new Error('Ingresá un email válido para el pago.')
 
@@ -138,28 +181,32 @@ function validateOrder(body) {
     paymentMethodId,
     paymentMethodType,
     installments,
-    stateId: normalizeStateId(body),
+    stateId: normalizeStateId(input),
     payer: { ...payer, email },
   }
 }
 
-function buildPayer(payer) {
-  const result = { email: payer.email }
+function buildPayer(payer: PayerInfo): Record<string, unknown> {
+  const result: Record<string, unknown> = { email: payer.email }
   const firstName = pick(payer, 'firstName', 'first_name')
   const lastName = pick(payer, 'lastName', 'last_name')
   if (firstName) result.first_name = String(firstName)
   if (lastName) result.last_name = String(lastName)
-  if (payer.identification?.number) {
+  const identification = asRecord(payer.identification)
+  if (identification?.number) {
     result.identification = {
-      type: String(payer.identification.type || 'DNI'),
-      number: String(payer.identification.number),
+      type: String(identification.type || 'DNI'),
+      number: String(identification.number),
     }
   }
   return result
 }
 
-async function createMpOrder(payload, idempotencyKey) {
-  let res
+async function createMpOrder(
+  payload: Record<string, unknown>,
+  idempotencyKey: string,
+): Promise<MpCreateResult> {
+  let res: Response
   try {
     res = await fetch(MP_ORDERS_URL, {
       method: 'POST',
@@ -184,7 +231,9 @@ async function createMpOrder(payload, idempotencyKey) {
     }
   }
 
-  const data = await res.json().catch(() => null)
+  const data = (await res.json().catch(() => null)) as
+    | (MpOrderResponse & MpErrorPayload)
+    | null
   if (!res.ok) {
     console.error(`[mp] Error ${res.status} al crear la orden:`, data)
     const detail =
@@ -201,8 +250,8 @@ async function createMpOrder(payload, idempotencyKey) {
   return { order: data }
 }
 
-export default async function handler(req, res) {
-  const fail = (status, error) => res.status(status).json({ error })
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const fail = (status: number, error: string) => res.status(status).json({ error })
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
@@ -221,14 +270,14 @@ export default async function handler(req, res) {
   const body = parseBody(req)
   if (body === null) return fail(400, 'El cuerpo del pedido no es JSON válido.')
 
-  let data
+  let data: ValidatedOrder
   try {
     data = validateOrder(body)
   } catch (error) {
     return fail(400, error.message)
   }
 
-  let order
+  let order: { id: string } | null = null
   try {
     // 1. Pedido pendiente: el pago se referencia a este id (webhook incluido).
     const { data: created, error: orderError } = await admin
@@ -253,7 +302,7 @@ export default async function handler(req, res) {
       }
       return fail(500, 'No pudimos crear el pedido. Intentá de nuevo.')
     }
-    order = created
+    order = created as { id: string }
 
     const { error: itemsError } = await admin.from('order_items').insert(
       data.rows.map((row) => ({
@@ -281,7 +330,7 @@ export default async function handler(req, res) {
 
     // 3. Cobro con la Orders API (reemplaza a POST /v1/payments).
     const amount = toAmount(data.totals.total)
-    const mpPayload = {
+    const mpPayload: Record<string, unknown> = {
       type: 'online',
       processing_mode: 'automatic',
       external_reference: order.id,
@@ -304,7 +353,7 @@ export default async function handler(req, res) {
     if (data.stateId) mpPayload.config = { location: { state_id: data.stateId } }
 
     const result = await createMpOrder(mpPayload, randomUUID())
-    if (result.error) {
+    if ('error' in result) {
       if (!result.unknownOutcome) await cancelOrder(admin, order.id)
       return fail(result.status, result.error)
     }
@@ -333,7 +382,7 @@ export default async function handler(req, res) {
         paymentId,
         // Email del checkout (el de la respuesta de MP puede ser el del
         // comprador de prueba en entorno test)
-        payerEmail: data.payer?.email || body.payer?.email,
+        payerEmail: data.payer?.email || (body.payer as PayerInfo | undefined)?.email,
       })
       if (confirmation.ok) {
         return res.status(200).json({

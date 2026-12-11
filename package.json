@@ -8,8 +8,9 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "dev:api": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/dev-api.mjs",
-    "typecheck": "tsc --noEmit"
+    "dev:api": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/dev-api.ts",
+    "typecheck": "tsc --noEmit",
+    "typecheck:api": "tsc -p tsconfig.api.json --noEmit"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

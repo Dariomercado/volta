@@ -58,3 +58,23 @@ L4. Lote 2b (resto de TS3) completo: App.tsx + 14 componentes a TSX (incluye
 L5. Pendientes anotados: src/main.jsx sigue importando './App.jsx' (resuelve,
     limpiar en TS4/TS5); bundle creció 0.7kB aparente por entorno de build
     distinto, no por el refactor.
+
+L6. Lote 3 (TS4) completado: backend completo en TS con `type stripping` de Node
+    (sintaxis erasable: sin enums, namespaces ni parameter properties) e imports
+    locales con extensión `.ts` explícita. Archivos: api/_lib/types.ts
+    (VercelRequest/VercelResponse mínimos sin @vercel/node, ShippingMethod,
+    CartInputItem/CartRow, PayerInfo, MpOrderResponse/MpPayment,
+    OrderRow/OrderItemRow, ConfirmPaidOrderResult), api/_lib/{catalog,
+    supabase-admin,brevo,orders}.ts, api/mp/{pay,webhook}.ts y server/dev-api.ts.
+    Idempotencia (gate estado=pendiente) y CAS de stock intactos. Nuevo
+    tsconfig.api.json (include ["api","server"], types ["node"], sin DOM,
+    allowImportingTsExtensions + erasableSyntaxOnly) con script typecheck:api;
+    dev:api apunta a server/dev-api.ts. tsconfig.json raíz sin cambios.
+    Verificado: typecheck, typecheck:api y build en verde; smoke en 8799
+    (POST /api/mp/pay {} → 400 de validación, webhook merchant_order →
+    {"ok":true,"ignored":true}); check diferencial JS(head) vs TS de catalog/
+    orders: 87 comparaciones sin diferencias. Borrados los .js viejos y
+    server/dev-api.mjs.
+L7. Pendientes para TS5: casts locales a limpiar (JSON.parse(raw as string),
+    created/mpOrder as, patch: Record<string, unknown>); el comentario de
+    vite.config.js todavía nombra server/dev-api.mjs (fuera del alcance del lote).

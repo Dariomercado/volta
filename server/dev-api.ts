@@ -1,7 +1,7 @@
 /*
  * Runner local de la API (sin dependencias nuevas).
  *
- *   node --env-file=.env server/dev-api.mjs
+ *   node --env-file=.env server/dev-api.ts
  *
  * Monta los handlers de Vercel en http://localhost:8787:
  *   POST /api/mp/pay
@@ -12,37 +12,54 @@
  * MP_ACCESS_TOKEN, BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME.
  */
 import { createServer } from 'node:http'
-import payHandler from '../api/mp/pay.js'
-import webhookHandler from '../api/mp/webhook.js'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import payHandler from '../api/mp/pay.ts'
+import webhookHandler from '../api/mp/webhook.ts'
+import type { VercelRequest, VercelResponse } from '../api/_lib/types.ts'
 
 const PORT = Number(process.env.PORT) || 8787
 const MAX_BODY_BYTES = 1_000_000
 
-const ROUTES = {
+type RouteHandler = (req: VercelRequest, res: VercelResponse) => Promise<unknown> | unknown
+
+const ROUTES: Record<string, RouteHandler> = {
   '/api/mp/pay': payHandler,
   '/api/mp/webhook': webhookHandler,
 }
 
-/* Añade helpers estilo Vercel (res.status().json()) al ServerResponse. */
-function withHelpers(res) {
-  res.status = (code) => {
-    res.statusCode = code
-    return res
-  }
-  res.json = (payload) => {
-    const body = JSON.stringify(payload)
-    res.setHeader('content-type', 'application/json; charset=utf-8')
-    res.end(body)
-    return res
-  }
-  return res
+/* Request de Node con los campos extra que agrega el runner. */
+interface DevRequest extends IncomingMessage {
+  query?: Record<string, string | string[] | undefined>
+  body?: unknown
 }
 
-function readBody(req) {
+/* Response de Node con los helpers estilo Vercel. */
+interface DevResponse extends ServerResponse {
+  status(code: number): DevResponse
+  json(payload: unknown): DevResponse
+}
+
+/* Añade helpers estilo Vercel (res.status().json()) al ServerResponse. */
+function withHelpers(res: ServerResponse): DevResponse {
+  const dev = res as DevResponse
+  dev.status = (code: number) => {
+    dev.statusCode = code
+    return dev
+  }
+  dev.json = (payload: unknown) => {
+    const body = JSON.stringify(payload)
+    dev.setHeader('content-type', 'application/json; charset=utf-8')
+    dev.end(body)
+    return dev
+  }
+  return dev
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0
-    const chunks = []
-    req.on('data', (chunk) => {
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => {
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
         reject(new Error('body-too-large'))
@@ -56,50 +73,51 @@ function readBody(req) {
   })
 }
 
-const server = createServer(async (req, res) => {
+const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
   const startedAt = Date.now()
-  withHelpers(res)
+  const devRes = withHelpers(res)
 
-  res.on('finish', () => {
+  devRes.on('finish', () => {
     console.log(
-      `[dev-api] ${req.method} ${req.url} -> ${res.statusCode} (${Date.now() - startedAt}ms)`,
+      `[dev-api] ${req.method} ${req.url} -> ${devRes.statusCode} (${Date.now() - startedAt}ms)`,
     )
   })
 
-  const url = new URL(req.url || '/', `http://localhost:${PORT}`)
+  const devReq = req as DevRequest
+  const url = new URL(devReq.url || '/', `http://localhost:${PORT}`)
   const handler = ROUTES[url.pathname]
   if (!handler) {
-    return res
+    return devRes
       .status(404)
       .json({ error: 'Ruta no encontrada. Usá /api/mp/pay o /api/mp/webhook.' })
   }
 
   try {
-    const raw = await readBody(req)
-    req.query = Object.fromEntries(url.searchParams)
+    const raw = await readBody(devReq)
+    devReq.query = Object.fromEntries(url.searchParams)
     if (raw) {
       try {
-        req.body = JSON.parse(raw)
+        devReq.body = JSON.parse(raw)
       } catch {
-        return res.status(400).json({ error: 'El cuerpo del pedido no es JSON válido.' })
+        return devRes.status(400).json({ error: 'El cuerpo del pedido no es JSON válido.' })
       }
     } else {
-      req.body = {}
+      devReq.body = {}
     }
 
-    await handler(req, res)
+    await handler(devReq, devRes)
   } catch (error) {
     if (error?.message === 'body-too-large') {
-      if (!res.headersSent) {
-        return res.status(413).json({ error: 'El cuerpo del pedido es demasiado grande.' })
+      if (!devRes.headersSent) {
+        return devRes.status(413).json({ error: 'El cuerpo del pedido es demasiado grande.' })
       }
       return
     }
     console.error('[dev-api] Error no capturado:', error)
-    if (!res.headersSent) {
-      res.status(500).json({ error: 'Error interno del servidor de desarrollo.' })
+    if (!devRes.headersSent) {
+      devRes.status(500).json({ error: 'Error interno del servidor de desarrollo.' })
     } else {
-      res.end()
+      devRes.end()
     }
   }
 })

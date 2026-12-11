@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // La API local (server/dev-api.mjs) corre en 8787.
+    // La API local (server/dev-api.ts) corre en 8787.
     proxy: {
       '/api': {
         target: 'http://localhost:8787',

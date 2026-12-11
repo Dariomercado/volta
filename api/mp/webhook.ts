@@ -6,41 +6,53 @@
  * idempotente: si el pedido ya estaba "pagado", no descuenta stock ni reenvía
  * el mail. Responde 200 a las notificaciones que no nos interesan.
  */
-import crypto from 'node:crypto'
-import { getAdmin } from '../_lib/supabase-admin.js'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { getAdmin } from '../_lib/supabase-admin.ts'
 import {
   cancelOrder,
   classifyMpPayment,
   confirmPaidOrder,
   firstMpPayment,
   setMpReferences,
-} from '../_lib/orders.js'
+} from '../_lib/orders.ts'
+import type { MpOrderResponse, MpPayment, VercelRequest, VercelResponse } from '../_lib/types.ts'
 
 const MP_ORDERS_URL = 'https://api.mercadopago.com/v1/orders'
 const MP_PAYMENTS_URL = 'https://api.mercadopago.com/v1/payments'
 
-function missingCredentials() {
-  const missing = []
+/* Consulta a Mercado Pago: recurso encontrado, inexistente o error. */
+type MpGetResult =
+  | { data: unknown }
+  | { notFound: true }
+  | { error: string; status: number }
+
+function missingCredentials(): string[] {
+  const missing: string[] = []
   if (!process.env.MP_ACCESS_TOKEN) missing.push('MP_ACCESS_TOKEN')
   if (!process.env.SUPABASE_URL) missing.push('SUPABASE_URL')
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY')
   return missing
 }
 
-function parseBody(req) {
+function parseBody(req: VercelRequest): Record<string, unknown> | null {
   const raw = req.body
   if (raw == null || raw === '') return {}
-  if (typeof raw === 'object') return raw
+  if (typeof raw === 'object') return raw as Record<string, unknown>
   try {
-    return JSON.parse(raw)
+    return JSON.parse(raw as string) as Record<string, unknown>
   } catch {
     return null
   }
 }
 
+/* Convierte un valor desconocido del body en un objeto plano. */
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
+}
+
 /* Consulta un recurso de Mercado Pago. Devuelve { data }, { notFound } o { error }. */
-async function mpGet(url, label) {
-  let res
+async function mpGet(url: string, label: string): Promise<MpGetResult> {
+  let res: Response
   try {
     res = await fetch(url, {
       method: 'GET',
@@ -58,7 +70,7 @@ async function mpGet(url, label) {
   }
 
   if (res.status === 404) return { notFound: true }
-  const data = await res.json().catch(() => null)
+  const data: unknown = await res.json().catch(() => null)
   if (!res.ok) {
     console.error(`[mp] Error ${res.status} al consultar ${label}:`, data)
     return { error: `Mercado Pago devolvió un error al consultar ${label}.`, status: 502 }
@@ -67,12 +79,12 @@ async function mpGet(url, label) {
 }
 
 /* Orden de la Orders API (GET /v1/orders/{id}). */
-function fetchMpOrder(mpOrderId) {
+function fetchMpOrder(mpOrderId: string): Promise<MpGetResult> {
   return mpGet(`${MP_ORDERS_URL}/${encodeURIComponent(mpOrderId)}`, 'la orden')
 }
 
 /* Pago de la API de Payments (GET /v1/payments/{id}), por compatibilidad. */
-function fetchPayment(paymentId) {
+function fetchPayment(paymentId: string): Promise<MpGetResult> {
   return mpGet(`${MP_PAYMENTS_URL}/${encodeURIComponent(paymentId)}`, 'el pago')
 }
 
@@ -82,14 +94,14 @@ function fetchPayment(paymentId) {
  * Manifiesto según docs de MP: "id:{data.id};request-id:{x-request-id};ts:{t};"
  * y, si el body es legible, se agrega "{body};"
  */
-function validarFirma(req, dataId) {
+function validarFirma(req: VercelRequest, dataId: string): boolean {
   const secret = process.env.MP_WEBHOOK_SECRET
   if (!secret) return true
 
   const header = String(req.headers['x-signature'] ?? '')
   if (!header) return false
 
-  const parts = {}
+  const parts: Record<string, string> = {}
   header.split(',').forEach((kv) => {
     const [k, v] = kv.split('=')
     if (k && v) parts[k.trim()] = v.trim()
@@ -101,14 +113,14 @@ function validarFirma(req, dataId) {
   if (typeof req.body === 'string' && req.body) manifest += `${req.body};`
   if (req.rawBody) manifest += `${req.rawBody};`
 
-  const hmac = crypto.createHmac('sha256', secret).update(manifest).digest('hex')
+  const hmac = createHmac('sha256', secret).update(manifest).digest('hex')
   const a = Buffer.from(hmac)
   const b = Buffer.from(parts.v1)
-  return a.length === b.length && crypto.timingSafeEqual(a, b)
+  return a.length === b.length && timingSafeEqual(a, b)
 }
 
-export default async function handler(req, res) {
-  const json = (status, payload) => res.status(status).json(payload)
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const json = (status: number, payload: unknown) => res.status(status).json(payload)
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
@@ -129,8 +141,9 @@ export default async function handler(req, res) {
   const body = parseBody(req)
 
   /* data.id del evento (body o query, según cómo llegue la notificación) */
+  const notifData = asRecord(body?.data)
   const notifId = String(
-    body?.data?.id ?? body?.resource_id ?? new URL(req.url || '/', 'http://x').searchParams.get('data.id') ?? '',
+    notifData?.id ?? body?.resource_id ?? new URL(req.url || '/', 'http://x').searchParams.get('data.id') ?? '',
   )
   if (!validarFirma(req, notifId)) {
     console.error('[webhook] Firma x-signature inválida: descarto la notificación.')
@@ -147,8 +160,9 @@ export default async function handler(req, res) {
     return json(200, { ok: true, ignored: true, type })
   }
 
+  const resourceData = asRecord(body?.data)
   const resourceId = String(
-    body?.data?.id ?? body?.['data.id'] ?? query['data.id'] ?? query.id ?? '',
+    resourceData?.id ?? body?.['data.id'] ?? query['data.id'] ?? query.id ?? '',
   ).trim()
   if (!resourceId) {
     return json(400, { error: 'La notificación no incluye el id del pago ni de la orden.' })
@@ -157,17 +171,17 @@ export default async function handler(req, res) {
   try {
     const isOrder = type === 'order'
     const result = isOrder ? await fetchMpOrder(resourceId) : await fetchPayment(resourceId)
-    if (result.notFound) {
+    if ('notFound' in result) {
       return json(200, {
         ok: true,
         ignored: true,
         reason: isOrder ? 'orden inexistente' : 'pago inexistente',
       })
     }
-    if (result.error) return json(result.status, { error: result.error })
+    if ('error' in result) return json(result.status, { error: result.error })
 
-    const mpOrder = isOrder ? result.data : null
-    const payment = isOrder ? firstMpPayment(mpOrder) : result.data
+    const mpOrder = isOrder ? (result.data as MpOrderResponse) : null
+    const payment = isOrder ? firstMpPayment(mpOrder) : (result.data as MpPayment)
 
     const externalReference = String(
       (isOrder ? mpOrder?.external_reference : payment?.external_reference) ?? '',
