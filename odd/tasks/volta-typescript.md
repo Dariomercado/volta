@@ -78,3 +78,15 @@ L6. Lote 3 (TS4) completado: backend completo en TS con `type stripping` de Node
 L7. Pendientes para TS5: casts locales a limpiar (JSON.parse(raw as string),
     created/mpOrder as, patch: Record<string, unknown>); el comentario de
     vite.config.js todavía nombra server/dev-api.mjs (fuera del alcance del lote).
+
+L8. Lote 3 (TS4) completado: backend 100% TS — api/_lib/{types,catalog,
+    supabase-admin,brevo,orders}.ts, api/mp/{pay,webhook}.ts,
+    server/dev-api.ts (node type-stripping, sintaxis erasable, imports con
+    extension .ts explicita). tsconfig.api.json + script typecheck:api
+    (types node, sin DOM). dev:api apunta a server/dev-api.ts. Comparacion
+    diferencial contra el .js eliminado: 87/87 casos identicos.
+    Verificado: typecheck + typecheck:api + build + smoke (pay 400 validacion,
+    webhook ignored 200). Commit 0b96dd3. Fix comentario stale en vite.config.js.
+L9. Restante: TS5 (strict true) — casts anotados en L3/L7 + null-checks en
+    Nav/AccountPage (user.email.split) y cart (byId(it.id)!). Opcional: mover
+    main.jsx a main.tsx.
